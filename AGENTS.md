@@ -40,9 +40,10 @@ wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'   # QEMU 窗口，�
 |---|---|
 | 完整交接手册（背景/挫折/路线图） | [docs/AGENT-HANDBOOK.md](docs/AGENT-HANDBOOK.md) |
 | 逐文件详解（中/英） | docs/PROJECT-GUIDE.md · docs/PROJECT-GUIDE-EN.md |
+| 插件开发指南（BSPL v2） | docs/PLUGIN-GUIDE.md |
 | 架构设计 | docs/ARCHITECTURE.md |
 | 任务书（Limine 修订版） | docs/TASK-SPEC.md |
-| 决策记录 | docs/adr/ADR-001~006 |
+| 决策记录 | docs/adr/ADR-001~007 |
 | 开源配额登记 | third_party/README.md |
 | 网站 | https://basalt.bsct.top/ （源码 = 本仓库 docs/） |
 | 站点镜像仓（极狐，仅网站） | jihulab.com/BS-O/basalt ↔ 本地 D:\Basalt-site |

@@ -71,8 +71,11 @@ extern "C" void kmain(struct limine_framebuffer_request *fb_request)
     if (np > 0) {
         kprintf("plugins  : %u plugin(s) detected:", (unsigned)np);
         for (uint64_t i = 0; i < np; i++)
-            kprintf(" %s", plugin_name(i));
+            kprintf(" %s %s(api %u)", plugin_name(i), plugin_version(i),
+                    (unsigned)plugin_api(i));
         kprintf("\n");
+        if (plugins_skipped())
+            kprintf("plugins  : %u module(s) rejected\n", (unsigned)plugins_skipped());
         uint64_t ok = plugins_boot();
         kprintf("plugins  : %u/%u initialized ok\n", (unsigned)ok, (unsigned)np);
     } else {

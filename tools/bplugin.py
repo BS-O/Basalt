@@ -1,38 +1,52 @@
 #!/usr/bin/env python3
-"""Emit a minimal Basalt plugin module for testing the plugin registry.
+"""Emit a Basalt plugin module (.bpl).
 
-A Basalt plugin module is a flat blob whose first bytes are a little-endian
-bplugin_header (see kernel/plugins/plugins.c). This script emits a header +
-name + version strings blob with fixed virtual addresses (M1: the module is
-identity-mapped by Limine at a conventional address chosen by the loader;
-here we place data at offset 0x40 and point the header at it).
+Layout of a .bpl blob (BSPL v2, see kernel/plugins/bplugin.h):
 
-Usage: python3 tools/bplugin.py <name> <version> <out.bin>
+    offset 0    struct bspl_header (32 bytes, little-endian)
+    offset 32   optional flat payload (position-independent code + data)
+    ...         name (NUL-terminated)
+    ...         version (NUL-terminated)
+
+Header fields are *module-relative offsets*, not addresses: name/version point
+at their byte offsets in the blob, and init points at the entry point (32 when
+a payload is supplied, 0 for a header-only blob).
+
+Usage:
+    python3 tools/bplugin.py <name> <version> <out.bpl>              # header-only
+    python3 tools/bplugin.py <name> <version> <out.bpl> <payload.bin>
 """
 import struct
 import sys
 
 MAGIC = 0x4253504C  # 'BSPL'
-API = 1
+API = 2
+HEADER_SIZE = 0x20  # 32
 
 def main():
+    if len(sys.argv) not in (4, 5):
+        sys.exit(__doc__ or "usage: bplugin.py <name> <version> <out> [payload]")
+
     name, version, out = sys.argv[1], sys.argv[2], sys.argv[3]
-    hdr = struct.pack("<IIQQQ", MAGIC, API, 0, 0, 0)  # init=0 (none)
-    blob = bytearray()
-    blob += hdr
-    blob += b"\x00" * ((-len(blob)) % 0x40)  # pad to 0x40
-    name_off = len(blob)
-    blob += name.encode() + b"\x00"
-    ver_off = len(blob)
-    blob += version.encode() + b"\x00"
-    # fix up header fields (name/version at their blob offsets; Limine maps
-    # modules in place, so offset == address within the module and the
-    # registry treats them as offsets from the module base at scan time)
-    blob[16:24] = struct.pack("<Q", name_off)
-    blob[24:32] = struct.pack("<Q", ver_off)
+    payload = b""
+    if len(sys.argv) == 5:
+        with open(sys.argv[4], "rb") as f:
+            payload = f.read()
+
+    body = bytearray(payload)
+    init_off = HEADER_SIZE if payload else 0
+
+    name_off = HEADER_SIZE + len(body)
+    body += name.encode("ascii") + b"\x00"
+    ver_off = HEADER_SIZE + len(body)
+    body += version.encode("ascii") + b"\x00"
+
+    # pad the strings region to a 64-byte boundary for tidiness
+    body += b"\x00" * ((-(HEADER_SIZE + len(body))) % 0x40)
+
+    hdr = struct.pack("<IIQQQ", MAGIC, API, init_off, name_off, ver_off)
     with open(out, "wb") as f:
-        f.write(bytes(blob))
-    sys.stderr.write("wrote %s (%d bytes): plugin '%s' v%s\n" % (out, len(blob), name, version))
+        f.write(hdr + body)
 
 if __name__ == "__main__":
     main()

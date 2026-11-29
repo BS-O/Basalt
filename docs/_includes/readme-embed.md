@@ -30,9 +30,12 @@ Copyright (c) 2026 Basalt Project. booting...
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
 ttyS0    : COM1 16550, 115200 8N1 - debug/CI console
-mem     : usable 260492 KiB, 65377 frames managed by bitmap PMM (hhdm +0x0)
+mem     : usable 260548 KiB, 65397 frames managed by bitmap PMM (hhdm +0xffff800000000000)
 i8042    : PS/2 keyboard ok (polled)
-plugins  : 1 plugin(s) detected: hello
+plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
+plugins  : init hello 0.2.0 (api 2)
+hello    : plugin running, kernel BasaltCore 0.1.0
+hello    : init done, 65397 frames in use
 plugins  : 1/1 initialized ok
 
 BasaltCore is ready. starting shell...
@@ -41,17 +44,20 @@ BasaltCore shell (bsh) v0.1.0
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
-basalt# ver
-BasaltCore 0.1.0 (M1) - x86-64 kernel, Limine Boot Protocol
+basalt# plugins
+1 plugin(s) installed:
+  [0] hello 0.2.0  api 2  ok
 ```
 
 shell 命令：`help` `ver` `clear` `echo` `meminfo` `plugins` `halt`。
 
-## 插件体系（起步中）
+## 插件体系（BSPL v2）
 
 - **启动时**与 **shell 启动时**都会报告已安装的插件数量与名字；
 - 没有任何插件时，会提示：*“search 'basalt plugin' on GitHub (github.com/BS-O/Basalt)”*；
-- 插件是经 Limine `module_path` 装载的 `BSPL` 格式二进制（`tools/bplugin.py` 生成示例）；
+- 插件是经 Limine `module_path` 装载的 `BSPL` 格式平铺二进制；v2 支持真正的可执行入口，内核在调用前把模块映射改为可执行，并传入只读内核服务表（kprintf / 帧分配 / 内存统计 / halt 等）；
+- 示例 `hello 0.2.0` 由 `plugins/hello/` 构建，`tools/bplugin.py` 打包；
+- 详见 **[docs/PLUGIN-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PLUGIN-GUIDE.md)** 与 ADR-007；
 - 未来计划：插件仓库索引、插件间调用 ABI、`basalt plugin install` 生态。
 
 ## 文档

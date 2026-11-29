@@ -17,7 +17,11 @@ void sh_halt(void);
 uint64_t sh_pmm_total(void);
 uint64_t sh_pmm_used(void);
 uint64_t sh_plugins_count(void);
+uint64_t sh_plugins_skipped(void);
 const char *sh_plugin_name(uint64_t i);
+const char *sh_plugin_version(uint64_t i);
+int sh_plugin_state(uint64_t i);
+uint32_t sh_plugin_api(uint64_t i);
 
 #define CMD_MAX 128
 
@@ -66,14 +70,24 @@ static void sh_meminfo(void)
 static void sh_plugins(void)
 {
     uint64_t n = sh_plugins_count();
+    uint64_t skipped = sh_plugins_skipped();
     if (n == 0) {
         sh_kprintf("No plugins installed.\n");
         sh_kprintf("Hint: search 'basalt plugin' on GitHub (github.com/BS-O/Basalt) to find Basalt plugins.\n");
+        if (skipped)
+            sh_kprintf("(%u module(s) were rejected; see the boot log for reasons)\n", (unsigned)skipped);
         return;
     }
     sh_kprintf("%u plugin(s) installed:\n", (unsigned)n);
-    for (uint64_t i = 0; i < n; i++)
-        sh_kprintf("  [%u] %s\n", (unsigned)i, sh_plugin_name(i));
+    for (uint64_t i = 0; i < n; i++) {
+        int st = sh_plugin_state(i);
+        sh_kprintf("  [%u] %s %s  api %u  %s\n", (unsigned)i,
+                   sh_plugin_name(i), sh_plugin_version(i),
+                   (unsigned)sh_plugin_api(i),
+                   st == 1 ? "ok" : (st < 0 ? "init failed" : "not initialized"));
+    }
+    if (skipped)
+        sh_kprintf("(%u module(s) rejected during scan; see the boot log)\n", (unsigned)skipped);
 }
 
 static unsigned long s_strlen(const char *s) { unsigned long n = 0; while (s[n]) n++; return n; }

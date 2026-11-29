@@ -1,34 +1,51 @@
-/* Basalt - plugin registry (M1): modules loaded by Limine become plugins. */
+/* Basalt - plugin registry and BSPL loader (v2). */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "bplugin.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define BASALT_PLUGIN_API 1
+/* Identity handed to plugins through struct bspl_api. */
+#define BASALT_KERNEL_NAME "BasaltCore"
+#define BASALT_KERNEL_VERSION "0.1.0"
 
-typedef int (*bplugin_init_fn)(void);
-typedef void (*bplugin_name_fn)(char *out, size_t cap);
+/* Per-plugin lifecycle state (see plugin_state()). */
+#define BSPL_STATE_REGISTERED  0
+#define BSPL_STATE_INIT_OK     1
+#define BSPL_STATE_INIT_FAILED (-1)
 
-struct bplugin {
-    const char *name;      /* short name, e.g. "hello" */
-    const char *version;   /* "1.0" */
-    bplugin_init_fn init;  /* optional, returns 0 on success */
-};
-
-/* Scan Limine modules; register each as a plugin. Returns count found. */
+/*
+ * Scan the Limine module list and register every valid BSPL blob. Invalid
+ * modules are skipped and the reason is printed to the console. Returns the
+ * number of plugins registered (capped at BSPL_MAX_PLUGINS).
+ */
 uint64_t plugins_init(void);
 
-/* Number of registered plugins. */
 uint64_t plugins_count(void);
 
-/* Name of the i-th plugin, or "none". */
-const char *plugin_name(uint64_t i);
+/* Number of modules rejected during plugins_init(). */
+uint64_t plugins_skipped(void);
 
-/* Call init() of every plugin that has one; returns number initialized ok. */
+const char *plugin_name(uint64_t i);    /* "none" when out of range */
+const char *plugin_version(uint64_t i); /* "" when out of range */
+uint32_t plugin_api(uint64_t i);        /* 0 when out of range */
+int plugin_state(uint64_t i);           /* BSPL_STATE_* */
+
+/*
+ * Build the kernel service table and call init() of every registered plugin.
+ * Each call is preceded by making the module mapping executable. Returns the
+ * number of plugins that ended up in BSPL_STATE_INIT_OK (plugins without an
+ * init count as ok: nothing to fail).
+ */
 uint64_t plugins_boot(void);
+
+/* ---- C-ABI bridges implemented in bridge_cxx.cpp (console/halt are C++) ---- */
+void plugins_cxx_putc(char c);
+void plugins_cxx_fb_clear(void);
+void plugins_cxx_halt(void);
 
 #ifdef __cplusplus
 }

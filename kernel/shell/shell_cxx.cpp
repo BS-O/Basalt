@@ -20,6 +20,10 @@ void sh_halt(void) { basalt::halt(); }
 uint64_t sh_pmm_total(void) { return pmm_total_frames(); }
 uint64_t sh_pmm_used(void) { return pmm_used_frames(); }
 uint64_t sh_plugins_count(void) { return plugins_count(); }
+uint64_t sh_plugins_skipped(void) { return plugins_skipped(); }
 const char *sh_plugin_name(uint64_t i) { return plugin_name(i); }
+const char *sh_plugin_version(uint64_t i) { return plugin_version(i); }
+int sh_plugin_state(uint64_t i) { return plugin_state(i); }
+uint32_t sh_plugin_api(uint64_t i) { return plugin_api(i); }
 
 } // extern "C"

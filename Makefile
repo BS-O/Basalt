@@ -39,13 +39,15 @@ OBJS := \
 	$(BUILD)/kprintf.o \
 	$(BUILD)/string.o \
 	$(BUILD)/pmm.o \
+	$(BUILD)/execmap.o \
 	$(BUILD)/plugins.o \
+	$(BUILD)/plugins_bridge.o \
 	$(BUILD)/shell.o \
 	$(BUILD)/shell_cxx.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io kernel/mm kernel/plugins kernel/shell lib/kstd
-vpath %.cpp kernel kernel/console kernel/lib kernel/shell
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell lib/kstd
+vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins
 vpath %.S   boot/x86
 
 .PHONY: all iso run check font site clean
@@ -83,7 +85,15 @@ $(KERNEL): $(OBJS) linker/x86_64.ld
 $(LIMINE): third_party/limine/limine.c
 	$(CC) -O2 -pipe -Wall -o $@ $<
 
-PLUGIN := build/plugin-hello.bpl
+PLUGIN      := build/plugin-hello.bpl
+PLUGIN_OBJ  := build/plugin-hello.o
+PLUGIN_ELF  := build/plugin-hello.elf
+PLUGIN_BIN  := build/plugin-hello.bin
+PLUGIN_SRC  := plugins/hello/hello.c
+PLUGIN_CFLAGS := -ffreestanding -fno-builtin -fPIC -fno-stack-protector \
+                 -fno-asynchronous-unwind-tables -mno-red-zone \
+                 -mno-mmx -mno-sse -mno-80387 -mgeneral-regs-only \
+                 -Ikernel -O2 -g -std=gnu11
 
 iso: $(ISO)
 
@@ -106,8 +116,19 @@ $(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN)
 run: $(ISO)
 	$(QEMU) -M pc -m 256M -cdrom $(ISO) -no-reboot -no-shutdown
 
-$(PLUGIN): tools/bplugin.py
-	python3 tools/bplugin.py hello 0.1.0 $@
+# Example plugin: compile as PIC, link at 0, strip to a flat binary, then wrap
+# with the BSPL header. Every step keeps absolute relocations out of the blob.
+$(PLUGIN_OBJ): $(PLUGIN_SRC) kernel/plugins/bplugin.h | $(BUILD)
+	$(CC) $(PLUGIN_CFLAGS) -c $< -o $@
+
+$(PLUGIN_ELF): $(PLUGIN_OBJ) plugins/hello/plugin.ld
+	$(LD) -nostdlib -T plugins/hello/plugin.ld -o $@ $(PLUGIN_OBJ)
+
+$(PLUGIN_BIN): $(PLUGIN_ELF)
+	objcopy -O binary $< $@
+
+$(PLUGIN): $(PLUGIN_BIN) tools/bplugin.py
+	python3 tools/bplugin.py hello 0.2.0 $@ $(PLUGIN_BIN)
 
 # headless smoke test: pass if the M1 boot log reaches the shell banner
 # (25s: QEMU + SeaBIOS occasionally needs >15s on a loaded host; a real hang
@@ -120,6 +141,7 @@ check: $(ISO)
 	    -serial file:$(BUILD)/serial.log -no-reboot || true
 	@grep -q "BasaltCore is ready" $(BUILD)/serial.log \
 	    && grep -q "plugins" $(BUILD)/serial.log \
+	    && grep -q "hello    : init done" $(BUILD)/serial.log \
 	    && echo "CHECK PASSED: M1 boot log on COM1" \
 	    || { echo "CHECK FAILED (see $(BUILD)/serial.log)"; exit 1; }
 

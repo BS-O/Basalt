@@ -386,9 +386,12 @@ L0 boot/（asm+C）   只准 include limine.h
 | `arch/x86/io/kbd.c/.h` | PS/2 键盘轮询驱动（scancode set-1 → ASCII，Shift/CapsLock） |
 | `kernel/shell/shell.c` | bsh shell（纯 C）：help/ver/clear/echo/meminfo/plugins/halt |
 | `kernel/shell/shell_cxx.cpp` | C-ABI 桥：sh_* 符号把 C++ 子系统暴露给纯 C 的 shell |
-| `kernel/plugins/plugins.c/.h` | BSPL 插件注册表：Limine module → 探测/登记/init 调用 |
-| `tools/bplugin.py` | 生成示例 BSPL 插件（hello 0.1.0），ISO 携带演示 |
+| `kernel/plugins/plugins.c/.h` | BSPL v2 注册表：Limine module → 校验/登记 → 建立可执行映射 → 调入口并传入内核服务表 |
+| `kernel/plugins/bplugin.h` | 插件公开 ABI：`bspl_header`、`bspl_api`、入口类型 |
+| `arch/x86/cpu/execmap.c/.h` | 把模块范围清 NX/置 RW（Limine 的 HHDM 可能是 NX） |
+| `plugins/hello/` | 示例插件源码 + 链接到 0 的链接脚本 |
+| `tools/bplugin.py` | 打包 BSPL 插件（头 + 可选 payload + name/version），ISO 携带 hello 0.2.0 |
 | `tools/m1-screendump.sh` | M1 framebuffer 截图诊断脚本 |
 | `limine.conf` | 新增 `module_path` 挂载插件 |
 
-**品牌叙事**：仓库即 **BasaltCore**（Basalt 系统的核心内核）。README 与架构文档已写入"未来上线 Basalt 插件生态（basalt plugin）"路线；启动日志与 shell 横幅在 0 插件时提示 *"search 'basalt plugin' on GitHub"*。
+**品牌叙事**：仓库即 **BasaltCore**（Basalt 系统的核心内核）。README 与架构文档已写入"未来上线 Basalt 插件生态（basalt plugin）"路线；启动日志与 shell 横幅在 0 插件时提示 *"search 'basalt plugin' on GitHub"*。插件开发细节见 `docs/PLUGIN-GUIDE.md`。

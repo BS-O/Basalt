@@ -149,9 +149,10 @@ Basalt/
 | `mm/pmm.h/.c` | **Bitmap PMM**: 1 bit per 4KiB frame over the Limine memmap; first-fit allocation; HHDM offset stored; `pmm_alloc_frame/pmm_free_frame/pmm_total_frames/pmm_used_frames` |
 | `shell/shell.c` | `bsh` (pure C): help/ver/clear/echo/meminfo/plugins/halt; line editing: printable chars, backspace, Enter; banner reports installed plugins or the GitHub hint |
 | `shell/shell_cxx.cpp` | C-ABI bridge: `sh_*` symbols expose the C++ subsystems (console/kprintf/halt) to the pure-C shell |
-| `plugins/plugins.h/.c` | **BSPL registry**: scans Limine modules for `magic 'BSPL' + api + init + name/version offsets`; registers up to 16; `plugins_boot()` calls each init; `plugin_name(i)` resolves names relative to the module base |
+| `plugins/plugins.h/.c` | **BSPL registry (v2)**: scans Limine modules, validates offsets/duplicates/limit, makes the mapping executable, calls each entry and passes `struct bspl_api` |
+| `plugins/bplugin.h` | Public plugin ABI: `bspl_header`, `bspl_api`, entry type |
 
-**BSPL plugin format (v1)**: flat blob, header `struct bplugin_header { magic=0x4253504C; api=1; init; name_off; version_off; }`, strings at module-relative offsets. `tools/bplugin.py` emits samples.
+**BSPL plugin format (v2, v1 still accepted)**: flat blob, 32-byte header `{ magic='BSPL'; api=2; init; name; version }` where every field is a **module-relative offset**. v2 plugins are position-independent, linked at 0 and wrapped by `tools/bplugin.py`; the sample lives in `plugins/hello/`. See `docs/PLUGIN-GUIDE.md`.
 
 ### 4.6 lib/kstd/ — freestanding base library
 

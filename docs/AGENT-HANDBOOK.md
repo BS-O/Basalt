@@ -106,26 +106,28 @@ basalt#
 | PMM | `kernel/mm/pmm.c/.h` | 位图分配器：1 bit/4KiB 帧、first-fit 线性扫描、HHDM 偏移存储 |
 | PS/2 键盘 | `arch/x86/io/kbd.c/.h` | 轮询 scancode set-1 → ASCII（Shift/CapsLock；Enter=10 BS=8 Tab=9）；**无中断，用 `pause` 自旋** |
 | bsh shell | `kernel/shell/` | 纯 C 的 `shell.c` + `shell_cxx.cpp`（C-ABI 桥 sh_* 符号）；命令：help/ver/clear/echo/meminfo/plugins/halt |
-| 插件注册表 | `kernel/plugins/plugins.c/.h` | 扫描 Limine module → BSPL 头校验 → 登记（≤16 个）→ `plugins_boot()` 调 init |
+| 插件注册表 | `kernel/plugins/plugins.c/.h` + `bplugin.h` | 扫描 Limine module → BSPL v1/v2 头校验（偏移边界、重名、上限 16）→ `plugins_boot()` 建立可执行映射并调用入口，传入内核服务表；完整指南见 `docs/PLUGIN-GUIDE.md` |
 
-### 3.4 BSPL 插件格式（v1）
+### 3.4 BSPL 插件格式（v2，兼容 v1）
 
-插件 = Limine `module_path` 装载的平铺二进制，首部为小端结构：
+插件 = Limine `module_path` 装载的平铺二进制，首部为 32 字节小端结构（`kernel/plugins/bplugin.h`）：
 
 ```c
-struct bplugin_header {          // 共 32 字节
-    uint32_t magic;   // 0x4253504C —— 必须与 tools/bplugin.py 保持一致
-    uint32_t api;     // = 1（BASALT_PLUGIN_API）
-    uint64_t init;    // init 函数指针（0 = 无，视为 init ok）
+struct bspl_header {             // 共 32 字节
+    uint32_t magic;   // 0x4253504C 'BSPL' —— 必须与 tools/bplugin.py 一致
+    uint32_t api;     // 2 = 可执行；1 = 旧版仅头（init 必须 0）
+    uint64_t init;    // 入口函数的【模块内偏移】（0 = 无入口）
     uint64_t name;    // name 字符串的【模块内偏移】（不是绝对地址！）
     uint64_t version; // version 字符串的模块内偏移
 };
 ```
 
-- **生成**：`python3 tools/bplugin.py <name> <version> <out.bpl>`（当前示例 `hello 0.1.0`，无 init 函数）；
-- **挂载**：`limine.conf` 的 `module_path: boot():/boot/plugins/hello.bpl`；
-- **解析**：`plugins.c` 把 name/version 当作 **模块基址 + 偏移**（`base + h->name`）——历史上曾当绝对地址用导致打印插件名时崩溃，这是 M1 修过的真实 bug；
-- **已知限制**：无 PIC/重定位处理（init 函数指针只能为 0）、无卸载、无内核服务 API、上限 16 个。
+- **生成**：`python3 tools/bplugin.py <name> <version> <out.bpl> [payload.bin]`；不带 payload 即 v1 式纯头插件；
+- **挂载**：`limine.conf` 的 `module_path: boot():/boot/plugins/hello.bpl`；上限 16 个，重名/越界/坏 magic 会打印 `plugins : skip ...`；
+- **解析**：name/version/init 一律 **模块基址 + 偏移**——历史 bug：曾当绝对地址用，打印插件名直接三重故障；
+- **执行**：`plugins_boot()` 先用 `arch/x86/cpu/execmap.c` 遍历 CR3 页表清 NX/置 RW（Limine 的 HHDM 可能是 NX），再 `call` 入口并传入只读服务表 `struct bspl_api`（版本、kprintf、putc、fb_clear、alloc_frame/free_frame、内存统计、halt）；
+- **示例**：`plugins/hello/hello.c` 用 `-fPIC` 编译、链接到 0、`objcopy -O binary`，`make iso` 自动打包为 `hello 0.2.0`；`make check` 断言它的 `init done` 日志；
+- **限制**：无卸载/热插拔、无 VFS 装载、单帧分配、无插件间 ABI；插件在 ring 0 运行、无沙箱，属「可信内核扩展」。详见 `docs/PLUGIN-GUIDE.md` 与 ADR-007。
 
 ### 3.5 bsh shell 命令
 
@@ -257,10 +259,10 @@ bsh v2：命令历史（kbd 需先支持 0xE0 方向键）、Tab 补全、fb 颜
 
 ### 7.3 M4 插件生态（Basalt 的差异化主线）
 
-1. **BSPL v2**：PIC + slide 重定位（插件可用 init 真正执行代码）；内核服务表（console_putc / pmm_alloc / kprintf 指针表传给 init）；
+1. **BSPL v2** ✅（ADR-007）：PIC + 显式可执行映射（`execmap.c`），插件入口真正执行；内核服务表 `struct bspl_api` 已随 `init` 传入；加固了偏移/重名/上限校验；
 2. **插件仓库模板**：GitHub 上建 basalt-plugin-template 仓 + 索引页（README 插件列表）；
 3. **`basalt plugin install` 体验**：需要先有 VFS/FAT（远期），或先用"构建期打包"过渡；
-4. **版本管理**：api 版本协商、不兼容插件拒绝装载的明确报错。
+4. **版本管理**：api 版本协商已做最低限度（1/2 接受、>2 拒绝、服务表按 size 前向兼容）；更细的语义版本待定。
 
 ### 7.4 网站与治理待办
 
@@ -302,7 +304,7 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 12. **BIOS 引导 PANIC "Stage 3 file not found"** → ISO 里必须有 `limine-bios.sys`（bios-install 的 Reminder 提示不是废话）。
 13. **链接错误 R_X86_64_32 truncation** → 高半区必须 `-mcmodel=kernel`（small 模型不行）。
 14. **入口桩取 .bss 高地址挂死** → `movq` 装不下 0xffffffff… 地址，必须 `movabsq`。
-15. **打印插件名三重故障** → BSPL 头里的 name/version 是**模块内偏移**，被当绝对地址解引用。解法：`base + h->name`。
+15. **打印插件名三重故障** → BSPL 头里的 name/version 是**模块内偏移**，被当绝对地址解引用。解法：`base + h->offset`；v2 起所有偏移都先做边界与 NUL 终止校验。另一半问题是 v1 从未处理 PIC/重定位，`init` 只能为 0——v2 用 `-fPIC` + 链接到 0 + `objcopy -O binary`，并且不假设 HHDM 可执行：`execmap.c` 清 NX/置 RW 后才 `call`。
 16. **键盘 `hlt` 等待永久挂起** → M1 无 IDT/中断，hlt 后无人唤醒。解法：`pause` 自旋（IDT 落地后改中断驱动）。
 17. **日志显示 `hhdm +0x0`** → `%x` 是 32 位，u64 的 HHDM 偏移被截断。待修（§3.6 #1）。
 18. **kprintf 输出中文/长整型不工作** → printf 子集只支持 %s%c%d%u%x；%lld 需要"吃掉 l"特判（已实现）。
@@ -356,8 +358,12 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 - `kernel/lib/kprintf.cpp/.h` — 含 kvprintf（C 桥需要）
 - `arch/x86/io/kbd.c/.h` — 轮询键盘（pause 自旋）
 - `kernel/shell/shell.c` + `shell_cxx.cpp` — 纯 C shell + C-ABI 桥（这个双文件模式是"纯 C 命令层调 C++ 子系统"的既定模式，照抄即可）
-- `kernel/plugins/plugins.c/.h` — BSPL 注册表（偏移解析）
-- `tools/bplugin.py` — 插件 blob 生成器（与 plugins.c 的 magic/结构必须同步改）
+- `kernel/plugins/plugins.c/.h` — BSPL 注册表（偏移解析、服务表、可执行映射）
+- `kernel/plugins/bplugin.h` — 插件公开 ABI（头结构 + `bspl_api` + 入口类型）
+- `arch/x86/cpu/execmap.c/.h` — 把模块范围改为可执行（清 NX/置 RW）
+- `plugins/hello/` — 示例插件源码 + 链接脚本
+- `tools/bplugin.py` — 插件打包器（头 + payload + 字符串；与 bplugin.h 必须同步改）
+- `docs/PLUGIN-GUIDE.md` — 插件开发专用指南
 - `tools/m1-screendump.sh` — M1 截图
 - `limine.conf` — module_path 挂插件
 - `docs/AGENT-HANDBOOK.md` — 本文件（也是站点页面 /AGENT-HANDBOOK/）
@@ -373,7 +379,7 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 3. **IDT + panic**（半天~1 天，§7.1）——内核从"错即重启"变"错能说话"，后续一切开发的调试体验质变；
 4. **PMM 动态位图**（半天）——解容量债；
 5. **EdgeOne 上线**（用户控制台 10 分钟，agent 给指引）；
-6. **插件真 init**：BSPL v2 PIC + 内核服务表（1~2 天）——生态起点；
+6. **插件真 init** ✅ BSPL v2 PIC + 内核服务表（ADR-007）——生态起点；
 7. **网站字体自托管 + 文案清理**（30 分钟）。
 
 **第一次接触本项目的验证清单**（证明你理解了环境）：`make check` 通过 → `make run` 键盘能敲 → `basalt.bsct.top` 三页可达 → 单文件 5 页签可切 → 能说出 Limine 三大坑。
