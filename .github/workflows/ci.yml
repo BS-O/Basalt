@@ -27,6 +27,9 @@ jobs:
       - name: smoke test (COM1 boot log)
         run: make check CHECK_TIMEOUT=90
 
+      - name: interactive shell test (Tab/history/panic dump)
+        run: make check-shell
+
       - name: boot diagnostics (on failure)
         if: failure()
         run: |
@@ -46,6 +49,7 @@ jobs:
           name: serial-log
           path: |
             build/serial.log
+            build/m2-shell-test.log
             build/qemu-int.log
           if-no-files-found: ignore
 

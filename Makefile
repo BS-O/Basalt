@@ -40,17 +40,20 @@ OBJS := \
 	$(BUILD)/string.o \
 	$(BUILD)/pmm.o \
 	$(BUILD)/execmap.o \
+	$(BUILD)/idt.o \
+	$(BUILD)/isr.o \
+	$(BUILD)/panic.o \
 	$(BUILD)/plugins.o \
 	$(BUILD)/plugins_bridge.o \
 	$(BUILD)/shell.o \
 	$(BUILD)/shell_cxx.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell lib/kstd
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell kernel/panic lib/kstd
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins
-vpath %.S   boot/x86
+vpath %.S   boot/x86 arch/x86/cpu
 
-.PHONY: all iso run check font site clean
+.PHONY: all iso run check check-shell font site clean
 
 all: $(KERNEL)
 
@@ -142,8 +145,12 @@ check: $(ISO)
 	@grep -q "BasaltCore is ready" $(BUILD)/serial.log \
 	    && grep -q "plugins" $(BUILD)/serial.log \
 	    && grep -q "hello    : init done" $(BUILD)/serial.log \
-	    && echo "CHECK PASSED: M1 boot log on COM1" \
+	    && echo "CHECK PASSED: M2 boot log on COM1" \
 	    || { echo "CHECK FAILED (see $(BUILD)/serial.log)"; exit 1; }
+
+# Interactive M2 smoke test: Tab completion, history (Up), panic register dump.
+check-shell: $(ISO)
+	@bash tools/m2-shell-test.sh
 
 clean:
 	rm -rf $(BUILD) $(FONT)

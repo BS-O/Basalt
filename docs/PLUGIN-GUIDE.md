@@ -48,10 +48,10 @@ make check              # 无头冒烟，断言插件真的跑完了 init
 ```
 plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
-hello    : plugin running, kernel BasaltCore 0.1.0
-hello    : bspl api v2 (88-byte table), 261588 KiB usable
+hello    : plugin running, kernel BasaltCore 0.2.0
+hello    : bspl api v2 (88-byte table), 260544 KiB usable
 hello    : frame at 0xffff800000079000, rw check ok
-hello    : init done, 65397 frames in use
+hello    : init done, 260544 KiB free
 plugins  : 1/1 initialized ok
 ```
 
@@ -102,13 +102,13 @@ typedef int (*bspl_init_fn)(const struct bspl_api *api);
 | `api_version` | `uint32_t` | 当前为 2 |
 | `size` | `uint32_t` | 整个表的字节数（当前 88）。新内核只会在**尾部追加**字段并增大它 |
 | `kernel_name` | `const char *` | `"BasaltCore"` |
-| `kernel_version` | `const char *` | 例如 `"0.1.0"` |
+| `kernel_version` | `const char *` | 例如 `"0.2.0"` |
 | `kprintf` | `void (*)(const char *, ...)` | 与内核启动日志同一个格式化器：`%s %c %d %u %x %lx %%` |
 | `putc` | `void (*)(char)` | 单字符输出（framebuffer + COM1） |
 | `fb_clear` | `void (*)(void)` | 清屏；无 framebuffer 时安全返回 |
 | `alloc_frame` | `void *(*)(void)` | 申请一个 4 KiB 物理帧，返回其 **HHDM 虚拟地址**；耗尽返回 0 |
 | `free_frame` | `void (*)(void *)` | 归还 `alloc_frame` 返回的地址 |
-| `usable_kib` | `uint64_t (*)(void)` | 被 PMM 管理的可用内存（KiB） |
+| `usable_kib` | `uint64_t (*)(void)` | PMM 在保留内核/module/位图之后的**空闲**内存（KiB） |
 | `total_frames` | `uint64_t (*)(void)` | 被位图管理的帧总数 |
 | `halt` | `void (*)(void)` | 永久挂起 CPU（`cli; hlt`），仅用于终止性场景 |
 
@@ -179,7 +179,7 @@ ld -nostdlib -T plugin.ld
 objcopy -O binary
 ```
 
-内核不允许 SSE、不使用红区，插件必须跟着守规矩，否则可能在中断/上下文边界处破坏状态（M1 尚无中断，但不要养坏习惯）。
+内核不允许 SSE、不使用红区，插件必须跟着守规矩，否则可能在中断/上下文边界处破坏状态（M2 的 IRQ 仍关闭，但不要养坏习惯）。
 
 ---
 
@@ -211,7 +211,7 @@ plugins/hello/hello.c
 
 ```ini
 # limine.conf
-/BasaltCore (M1)
+/BasaltCore (M2)
     protocol: limine
     path: boot():/boot/basalt.elf
     module_path: boot():/boot/plugins/hello.bpl
@@ -288,7 +288,7 @@ grep -n "plugins\|hello" build/serial.log
 
 崩溃排查：
 
-1. 日志停在 `plugins : init X` 之后 → 插件入口内出错；M1 无 IDT，多数错误表现为直接重启或 QEMU 退出；
+1. 日志停在 `plugins : init X` 之后 → 插件入口内出错；M2 已装 IDT，异常会打印 panic 转储（向量/寄存器/CR2/CR3），先看转储再定位；
 2. `make check` 失败时先看 `build/serial.log` 最后一行；
 3. 怀疑页表问题：确认 blob 是否真的被 Limine 映射（`module_request.response` 非空），以及 `exec_map_range()` 返回值；
 4. 怀疑重定位：用 `objdump -r build/plugin-hello.elf` 检查是否残留重定位项——应为空。手写/链接为绝对地址的程序会在 `call` 时跳到错误位置。
@@ -300,7 +300,7 @@ grep -n "plugins\|hello" build/serial.log
 ## 11. 安全模型（请认真读）
 
 - 插件在 **ring 0、内核栈** 上运行，能读写任意内存、直接操作硬件；没有沙箱、没有 MMU 隔离、没有系统调用边界。
-- M1 没有 IDT：插件触发异常基本等于三重故障重启，**连 panic 都没有**。
+- M2 已装 IDT：插件触发异常会得到完整 panic 转储并停机，但不会恢复执行——内核仍然没有用户态隔离。
 - 因此当前定位是「**可信的内核扩展**」，不是「下载即装的第三方应用」。真正隔离要等用户态 + syscall（远期）。
 - 内核侧能做的只有：装载前校验头、限制数量、拒绝重复名、把 mount 交给构建期打包。不要把不可信二进制塞进 ISO。
 

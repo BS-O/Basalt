@@ -11,11 +11,11 @@ pair_zh: /PROJECT-GUIDE/
 
 # Basalt Project Guide
 
-> Purpose, usage, modification guide and troubleshooting experience for **every file** in the repository. Applies to milestone M1 on the `main` branch (Limine boot / bitmap PMM / bsh shell / plugin mechanism).
+> Purpose, usage, modification guide and troubleshooting experience for **every file** in the repository. Applies to milestone M2 on the `main` branch (dynamic PMM / IDT+panic / bsh shell history·completion·colour / BSPL v2 plugins).
 
 | | |
 |---|---|
-| Doc version | v1.1 (M1, mirrors the Chinese guide) |
+| Doc version | v1.2 (M2, mirrors the Chinese guide) |
 | Upstream docs | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md) · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md) · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr) |
 | Quick links | GitHub: <https://github.com/BS-O/Basalt> · this page online: the site above |
 
@@ -23,7 +23,7 @@ pair_zh: /PROJECT-GUIDE/
 
 ## 1. What the project is
 
-Basalt (玄武岩 — the strongest layer of stone beneath the earth's crust) is a **self-built x86-64 kernel** for education/research. Milestone **M1** extends M0 ("boot + hello world") with: a bitmap physical-memory manager, an early-Unix-style boot log, a PS/2 keyboard, the `bsh` framebuffer shell, and the BSPL plugin mechanism. The repository is **BasaltCore** — the kernel core of the future Basalt plugin ecosystem.
+Basalt (玄武岩 — the strongest layer of stone beneath the earth's crust) is a **self-built x86-64 kernel** for education/research. M0 was "boot + hello world"; M1 added the bitmap PMM, boot log, keyboard, `bsh` shell and BSPL plugins. **M2** merges kernel hardening (IDT + full panic dump, dynamic PMM) with shell experience (history, Tab completion, colour). The repository is **BasaltCore** — the kernel core of the future Basalt plugin ecosystem.
 
 Boot chain at a glance:
 
@@ -37,7 +37,7 @@ BIOS/UEFI → Limine bootloader (firmware init, 16→32→64-bit long mode, pagi
         kernel/kmain.cpp     probe 'K' → boot log → PMM → plugins → shell (never returns)
 ```
 
-Seeing `12K` followed by the boot log on COM1 means every stage of the chain ran.
+Seeing `K` followed by the boot log on COM1 means every stage of the chain ran.
 
 ## 2. Quick start
 
@@ -57,7 +57,8 @@ cd /mnt/d/Basalt
 make          # font header + kernel ELF (build/basalt.elf)
 make iso      # bootable ISO incl. the sample hello plugin
 make run      # QEMU window: boot log then bsh shell (type on the keyboard)
-make check    # headless smoke test: asserts the M1 boot log on COM1
+make check    # headless smoke test: asserts the M2 boot log on COM1
+make check-shell  # interactive smoke test: Tab / history / panic dump
 ```
 
 ### 2.3 Common issues
@@ -118,7 +119,7 @@ Basalt/
 
 `entry64.S` (~50 lines) is the first Basalt code executed:
 
-- **probe '1'**: raw COM1 write (poll 0x3FD, write 0x3F8) — no C dependency, proves the CPU reached us;
+- **probe `K`**: `kmain` writes one byte to COM1 so a headless run can tell how far boot progressed (`!` appears only if the framebuffer is unavailable); `1`/`2` were removed in M2;
 - `movabsq $boot_stack_top, %rsp`: **64-bit absolute addressing required** — the kernel links at `0xffffffff80000000`, too big for a 32-bit `movq` displacement;
 - **probe '2'**: own 16 KiB stack (.bss, 16-byte aligned) is live;
 - `lea framebuffer_request(%rip), %rdi`: SysV AMD64 ABI first argument = the request struct address;
@@ -183,7 +184,7 @@ Basalt/
 | `genfont.py` | BDF → C header. `python3 tools/genfont.py <in.bdf> <out.h>`; aligns each glyph to the 8×16 cell via FONTBOUNDINGBOX baseline | font changes (usually via `make font`) |
 | `vendor-extract.sh` | Extracts `limine.h`, licenses, host tool, boot binaries, BDF from vendored archives | component upgrades |
 | `build-and-check.sh` | `make clean → make → iso → check` in one shot | daily verification |
-| `bplugin.py` | Emits a sample BSPL plugin blob (`hello 0.1.0`), copied into the ISO by `make iso` | plugin experiments |
+| `bplugin.py` | Packages a BSPL plugin blob (header + optional payload + strings); the ISO ships `hello 0.2.0` | plugin experiments |
 | `m1-screendump.sh` | Boots QEMU headless, screendump at t=6s, converts to `build/m1-boot.png` | visual verification |
 | `debug-screendump.sh` | Same idea, generic | black screen / hang — **look at the picture** |
 | `debug-int.sh` | Adds `-d int -D` exception logging | triple faults / exception vectors |
@@ -195,7 +196,7 @@ Basalt/
 
 | File | Purpose |
 |---|---|
-| `ARCHITECTURE.md` | Layering, boot chain, M0 field records, M1 subsystems (v2.0) |
+| `ARCHITECTURE.md` | Layering, boot chain, M0 field records, M1/M2 subsystems (v2.1) |
 | `TASK-SPEC.md` | Task spec v2: the Multiboot2→Limine revision diff |
 | `adr/ADR-001..006` | Six accepted decisions |
 | `PROJECT-GUIDE.md` / `PROJECT-GUIDE-EN.md` | This guide (zh / en) |
@@ -253,7 +254,8 @@ limine.conf + basalt.elf + hello.bpl ──▶ xorriso ──▶ basalt.iso ─�
 | `font` | regenerate `terminus_font.h` | BDF + genfont.py |
 | `iso` | build host tool → assemble ISO (incl. plugin) → `bios-install` | ELF + limine.conf + boot binaries |
 | `run` | QEMU with window | iso |
-| `check` | headless smoke: 15s timeout, grep COM1 for the M1 boot log | iso |
+| `check` | headless smoke: 25s timeout (90 in CI), grep COM1 for the M2 boot log + plugin init | iso |
+| `check-shell` | interactive smoke: QEMU monitor sendkey asserts Tab completion / Up history / panic dump | iso |
 | `site` | sync README.md/README-EN.md into the site embeds | — |
 | `clean` | remove build/ and the generated font header | — |
 
@@ -382,5 +384,22 @@ extern "C" at every language boundary
 | `tools/bplugin.py` | Emits the sample BSPL plugin shipped in the ISO |
 | `tools/m1-screendump.sh` | M1 framebuffer screenshot script |
 | `limine.conf` | gained `module_path` for the plugin |
+
+### 4.14 M2 new/changed files (2026-12-11)
+
+| File | Purpose |
+|---|---|
+| `arch/x86/cpu/idt.c/.h` | 32 exception gates using the active CS selector; IRQs stay disabled |
+| `arch/x86/cpu/isr.S` | Exception stubs; uniform `[vector][err][iret frame]`, saves GPRs, calls C |
+| `kernel/panic/panic.c/.h` | Panic dump: vector, GPRs, CR2/CR3, stack top; recursion guard |
+| `kernel/mm/pmm.c/.h` | **Dynamic bitmap**: sized from the memmap, placed in usable memory; reserves kernel/modules/bitmap/frame 0 |
+| `boot/limine/requests.c` | Adds `limine_executable_address_request` (kernel physical base) |
+| `linker/x86_64.ld` | Adds `__kernel_start/__kernel_end` |
+| `arch/x86/io/kbd.c/.h` | Handles the 0xE0 prefix; arrows/Home/End/Delete return `KBD_KEY_*` |
+| `arch/x86/console/fb.c/.h` | Foreground colour (`fb_set_fg`) and correct `\b` cursor movement |
+| `kernel/console/console.cpp/.h` | `console::set_fg()` (serial ignores colour) |
+| `kernel/shell/shell.c` | History (8 entries), Tab command completion, colour, `panic` self-test |
+| `tools/m2-shell-test.sh` | Interactive test; `make check-shell` |
+| `docs/adr/ADR-008-m2-hardening-shell.md` | Decision record for the merged milestone |
 
 **Brand narrative**: the repository is **BasaltCore** — the kernel core of the Basalt system. README and ARCHITECTURE carry the "basalt plugin ecosystem coming" roadmap; the boot log and shell banner print the GitHub search hint when no plugin is installed.

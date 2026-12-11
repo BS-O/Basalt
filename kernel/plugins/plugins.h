@@ -10,7 +10,7 @@ extern "C" {
 
 /* Identity handed to plugins through struct bspl_api. */
 #define BASALT_KERNEL_NAME "BasaltCore"
-#define BASALT_KERNEL_VERSION "0.1.0"
+#define BASALT_KERNEL_VERSION "0.2.0"
 
 /* Per-plugin lifecycle state (see plugin_state()). */
 #define BSPL_STATE_REGISTERED  0

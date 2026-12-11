@@ -12,6 +12,7 @@ void fb_init(void *addr, uint64_t width, uint64_t height, uint64_t pitch,
 void fb_putc(char c);
 void fb_clear(void);
 int fb_ok(void);
+void fb_set_fg(uint32_t rgb);
 }
 
 namespace basalt::console {
@@ -43,6 +44,8 @@ void putc(char c)
     fb_putc(c);
     serial_putc(c);
 }
+
+void set_fg(uint32_t rgb) { ::fb_set_fg(rgb); }
 
 void write(const char *s)
 {

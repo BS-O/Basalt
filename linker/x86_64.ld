@@ -23,6 +23,7 @@ PHDRS
 SECTIONS
 {
     . = KERNEL_VMA;
+    __kernel_start = .;
 
     .text : ALIGN(0x1000) {
         KEEP(*(.text.boot))
@@ -50,6 +51,8 @@ SECTIONS
         *(.bss .bss.*)
         *(COMMON)
     } :data
+
+    __kernel_end = .;
 
     /DISCARD/ : {
         *(.comment)

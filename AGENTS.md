@@ -6,14 +6,15 @@
 ## 这是什么
 
 **BasaltCore** —— 自研 x86-64 内核（教学/研究），Limine 引导，C++17 子集 + C + GNU as。
-当前里程碑 **M1**：位图 PMM、初代 Unix 风启动日志、PS/2 键盘 + framebuffer shell（bsh）、BSPL 插件机制。
+当前里程碑 **M2**：动态位图 PMM、IDT + 完整 panic 转储、初代 Unix 风启动日志、PS/2 键盘 + framebuffer shell（历史/Tab/颜色）、BSPL v2 插件机制。
 它是未来 **basalt 插件生态** 的内核核心。
 
 ## 30 秒上手（一切在 WSL Debian 里）
 
 ```bash
 wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make && make iso && make check'
-# 通过标志：CHECK PASSED: M1 boot log on COM1
+# 通过标志：CHECK PASSED: M2 boot log on COM1
+wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make check-shell'   # Tab/历史/panic 交互测试
 wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'   # QEMU 窗口，键盘直接敲 bsh
 ```
 
@@ -25,7 +26,7 @@ wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'   # QEMU 窗口，�
 4. github.com 从 Windows 直连常被重置：`git -c http.proxy=socks5h://127.0.0.1:1080 push origin main`；jihulab.com 直连；
 5. 内核必须高半区链接（`0xffffffff80000000`）+ `-mcmodel=kernel`；Limine 禁止不同权限段共享 4K 页；ISO 必须带 `limine-bios.sys`；
 6. BSPL 插件头里的 name/version 是**模块内偏移**不是绝对地址（解引用前 `base + off`）；
-7. M1 无 IDT/中断——键盘用 `pause` 自旋，`hlt` 会永久挂起；任何内核错误 = 三重故障直接重启（无 panic）；
+7. IDT 已装但 **IRQ 仍关闭**——键盘继续 `pause` 轮询；异常会 panic 转储，不再静默三重故障；
 8. 无本地 Jekyll（ruby 安装会挂起）——站点验证靠 Pages 构建后 HTTP 正则断言；
 9. **token 永不落盘**：推送走 Windows 凭据管理器或一次性 URL 参数；对话里出现过的 token 一律视为已泄露，用后吊销；
 10. 四类改动必须先问用户：引入开源组件、危险操作（真实磁盘/引导区/宿主机）、超出当前里程碑范围、arm64 实现。
@@ -43,7 +44,7 @@ wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'   # QEMU 窗口，�
 | 插件开发指南（BSPL v2） | docs/PLUGIN-GUIDE.md |
 | 架构设计 | docs/ARCHITECTURE.md |
 | 任务书（Limine 修订版） | docs/TASK-SPEC.md |
-| 决策记录 | docs/adr/ADR-001~007 |
+| 决策记录 | docs/adr/ADR-001~008 |
 | 开源配额登记 | third_party/README.md |
 | 网站 | https://basalt.bsct.top/ （源码 = 本仓库 docs/） |
 | 站点镜像仓（极狐，仅网站） | jihulab.com/BS-O/basalt ↔ 本地 D:\Basalt-site |

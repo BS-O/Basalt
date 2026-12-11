@@ -6,14 +6,14 @@ permalink: /
 
 <!-- ============ hero section (cream paper over gradient) ============ -->
 <section class="section">
-  <span class="badge-news" data-zh="M1 已达成" data-en="M1 shipped">M1 已达成</span>
+  <span class="badge-news" data-zh="M2 已达成" data-en="M2 shipped">M2 已达成</span>
   <h1 class="display-xl" data-zh="BasaltCore。内核，以及未来的插件生态。" data-en="basaltcore. the kernel, and the plugin ecosystem to come.">BasaltCore。内核，以及未来的插件生态。</h1>
-  <p class="lead" data-zh="从裸机开始构建的自研 x86-64 内核核心。Limine 负责固件初始化；M1 带来位图内存管理、初代 Unix 风启动日志、framebuffer shell 与插件机制——Basalt 插件生态将生长于此。" data-en="a self-built x86-64 kernel core starting from bare metal. limine handles firmware bring-up; M1 ships bitmap memory management, an early-unix boot log, a framebuffer shell, and the plugin mechanism - the basalt plugin ecosystem will grow here.">从裸机开始构建的自研 x86-64 内核核心。Limine 负责固件初始化；M1 带来位图内存管理、初代 Unix 风启动日志、framebuffer shell 与插件机制——Basalt 插件生态将生长于此。</p>
-  <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check 全绿</p>
+  <p class="lead" data-zh="从裸机开始构建的自研 x86-64 内核核心。Limine 负责固件初始化；M2 带来动态位图内存管理、IDT + 完整 panic 转储、初代 Unix 风启动日志、带历史/补全/颜色的 framebuffer shell，以及 BSPL v2 插件机制——Basalt 插件生态将生长于此。" data-en="a self-built x86-64 kernel core starting from bare metal. limine handles firmware bring-up; M2 ships a dynamic bitmap PMM, IDT with full panic dumps, an early-unix boot log, a framebuffer shell with history/completion/colour, and BSPL v2 plugins - the basalt plugin ecosystem will grow here.">从裸机开始构建的自研 x86-64 内核核心。Limine 负责固件初始化；M2 带来动态位图内存管理、IDT + 完整 panic 转储、初代 Unix 风启动日志、带历史/补全/颜色的 framebuffer shell，以及 BSPL v2 插件机制——Basalt 插件生态将生长于此。</p>
+  <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check 与 check-shell 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check and check-shell green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check 与 check-shell 全绿</p>
 </section>
 <hr class="rule">
 
-<!-- ============ hero TUI mockup (M1 boot log) ============ -->
+<!-- ============ hero TUI mockup (M2 boot log) ============ -->
 <section class="tui">
   <pre class="ascii-wm">
 █████   ████  █████   ████  █      ██████
@@ -21,20 +21,21 @@ permalink: /
 █████  ██████ █████   ██████ █        ██
 █    █ █    █     █   █    █ █        ██
 █████  █    █ █████   █    █ ██████   ██</pre>
-  <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 40px">b a s a l t c o r e · m 1</div>
-  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">BasaltCore 0.1.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
+  <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 40px">b a s a l t c o r e · m 2</div>
+  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">KBasaltCore 0.2.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
 <span class="dim">Copyright (c) 2026 Basalt Project. booting...</span>
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
 ttyS0    : COM1 16550, 115200 8N1 - debug/CI console
-mem     : usable 260492 KiB, 65377 frames managed by bitmap PMM
+idt0     : 32 exception gates installed (IRQs still disabled)
+mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B
 i8042    : PS/2 keyboard ok (polled)
 <span class="mark">plugins  : 1 plugin(s) detected: hello</span>
 plugins  : 1/1 initialized ok
 
 <span class="ok">BasaltCore is ready. starting shell...</span>
 
-<span class="dim">BasaltCore shell (bsh) v0.1.0</span>
+<span class="dim">BasaltCore shell (bsh) v0.2.0</span>
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
@@ -47,10 +48,10 @@ Type 'help' for commands.
   <div class="grid-2" style="margin-top:16px">
     <div>
       <span class="list-row"><span class="marker">[+]</span><b data-zh="三语言严格分层" data-en="three languages, strictly layered">三语言严格分层</b><br><span data-zh="汇编只做入口桩，C 守硬件边界，C++ 只出现在子系统层；跨语言一律 extern &quot;C&quot;。" data-en="asm at the entry stub only, C guards hardware, C++ in subsystems; extern &quot;C&quot; at every boundary.">汇编只做入口桩，C 守硬件边界，C++ 只出现在子系统层；跨语言一律 extern "C"。</span></span>
-      <span class="list-row"><span class="marker">[+]</span><b data-zh="位图内存管理" data-en="bitmap PMM">位图内存管理</b><br><span data-zh="Limine memmap 驱动的 4KiB 帧位图分配器，meminfo 命令实时可查。" data-en="a 4KiB-frame bitmap allocator over the limine memmap; live stats via 'meminfo'.">Limine memmap 驱动的 4KiB 帧位图分配器，meminfo 命令实时可查。</span></span>
+      <span class="list-row"><span class="marker">[+]</span><b data-zh="动态位图 PMM + IDT/panic" data-en="dynamic bitmap PMM + IDT/panic">动态位图 PMM + IDT/panic</b><br><span data-zh="PMM 按内存图动态定位位图并保留内核/module；32 个异常门让崩溃变成可读的寄存器转储而不是静默重启。" data-en="the bitmap is sized and placed from the memory map, reserving kernel/modules; 32 exception gates turn a crash into a readable dump instead of a silent reboot.">PMM 按内存图动态定位位图并保留内核/module；32 个异常门让崩溃变成可读的寄存器转储而不是静默重启。</span></span>
     </div>
     <div>
-      <span class="list-row"><span class="marker">[+]</span><b data-zh="bsh 交互 shell" data-en="bsh interactive shell">bsh 交互 shell</b><br><span data-zh="PS/2 键盘 + framebuffer 回显，help/ver/echo/meminfo/plugins/halt 命令。" data-en="ps/2 keyboard + framebuffer echo; commands help/ver/echo/meminfo/plugins/halt.">PS/2 键盘 + framebuffer 回显，help/ver/echo/meminfo/plugins/halt 命令。</span></span>
+      <span class="list-row"><span class="marker">[+]</span><b data-zh="bsh 交互 shell" data-en="bsh interactive shell">bsh 交互 shell</b><br><span data-zh="PS/2 键盘 + framebuffer 回显；命令历史（Up/Down）、Tab 补全、彩色输出，另有 panic 自测。" data-en="ps/2 keyboard + framebuffer echo; history (Up/Down), Tab completion, colour output, plus a panic self-test.">PS/2 键盘 + framebuffer 回显；命令历史（Up/Down）、Tab 补全、彩色输出，另有 panic 自测。</span></span>
       <span class="list-row"><span class="marker">[+]</span><b data-zh="插件机制" data-en="plugin mechanism">插件机制</b><br><span data-zh="启动与 shell 横幅均报告插件数；0 个插件时提示去 GitHub 搜 'basalt plugin'——生态由此起步。" data-en="boot and shell banners report installed plugins; with none installed you're pointed to search 'basalt plugin' on github - the ecosystem starts here.">启动与 shell 横幅均报告插件数；0 个插件时提示去 GitHub 搜 'basalt plugin'——生态由此起步。</span></span>
     </div>
   </div>
@@ -62,7 +63,7 @@ Type 'help' for commands.
   <h2 class="heading-md" data-zh="[$] 三秒上手" data-en="[$] up in three commands">[$] 三秒上手</h2>
   <div class="snippet">$ make && make iso<span class="dim">      # kernel ELF + hello plugin → bootable ISO</span>
 $ make run<span class="dim">             # boot log → bsh shell (ps/2 keyboard)</span>
-$ make check<span class="dim">             # </span><span class="ok">CHECK PASSED: M1 boot log on COM1</span></div>
+$ make check<span class="dim">             # </span><span class="ok">CHECK PASSED: M2 boot log on COM1</span></div>
   <p class="fine" data-zh="一切构建与运行均在模拟器/隔离环境中，不写真实磁盘引导区。" data-en="everything builds and runs inside an emulator/sandbox; no real disk or boot sector is ever touched.">一切构建与运行均在模拟器/隔离环境中，不写真实磁盘引导区。</p>
 </section>
 <hr class="rule">
@@ -75,8 +76,8 @@ $ make check<span class="dim">             # </span><span class="ok">CHECK PASSE
     <a href="{{ '/readme/' | relative_url }}" data-href-zh="{{ '/readme/' | relative_url }}" data-href-en="{{ '/readme/en/' | relative_url }}"><span class="marker">→</span>readme</a>
     <a href="https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md"><span class="marker">→</span><span data-zh="架构设计（GitHub）" data-en="architecture (github)">架构设计（GitHub）</span></a>
     <a href="{{ '/PLUGIN-GUIDE/' | relative_url }}"><span class="marker">→</span><span data-zh="插件开发指南（BSPL v2）" data-en="plugin guide (BSPL v2)">插件开发指南（BSPL v2）</span></a>
-    <a href="https://github.com/BS-O/Basalt/tree/main/docs/adr"><span class="marker">→</span><span data-zh="决策记录 ADR-001~007" data-en="decision records ADR-001~007">决策记录 ADR-001~007</span></a>
+    <a href="https://github.com/BS-O/Basalt/tree/main/docs/adr"><span class="marker">→</span><span data-zh="决策记录 ADR-001~008" data-en="decision records ADR-001~008">决策记录 ADR-001~008</span></a>
     <a href="https://github.com/BS-O/Basalt"><span class="marker">→</span><span data-zh="GitHub 仓库" data-en="github repository">GitHub 仓库</span></a>
   </div>
-  <p class="fine" data-zh="范围纪律：M1 = 启动日志 + PMM + bsh shell + 插件机制。进程调度、文件系统、网络等完整内核功能尚未开始，arm64 仅做占位预留。" data-en="scope discipline: M1 = boot log + PMM + bsh shell + plugin mechanism. scheduling, filesystems and networking have not started; arm64 stays a placeholder.">范围纪律：M1 = 启动日志 + PMM + bsh shell + 插件机制。进程调度、文件系统、网络等完整内核功能尚未开始，arm64 仅做占位预留。</p>
+  <p class="fine" data-zh="范围纪律：M2 = 动态 PMM + IDT/panic + 启动日志 + bsh shell（历史/补全/颜色）+ 插件机制。进程调度、文件系统、网络等完整内核功能尚未开始，arm64 仅做占位预留。" data-en="scope discipline: M2 = dynamic PMM + IDT/panic + boot log + bsh shell (history/completion/colour) + plugin mechanism. scheduling, filesystems and networking have not started; arm64 stays a placeholder.">范围纪律：M2 = 动态 PMM + IDT/panic + 启动日志 + bsh shell（历史/补全/颜色）+ 插件机制。进程调度、文件系统、网络等完整内核功能尚未开始，arm64 仅做占位预留。</p>
 </section>

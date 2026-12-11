@@ -37,7 +37,7 @@ int bspl_entry(const struct bspl_api *api)
     api->free_frame(frame);
 
     if (!ok) return -3;
-    api->kprintf("hello    : init done, %u frames in use\n",
-                 (unsigned)api->total_frames());
+    api->kprintf("hello    : init done, %u KiB free\n",
+                 (unsigned)api->usable_kib());
     return 0;
 }

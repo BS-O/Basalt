@@ -24,6 +24,10 @@ void init(const fb_info *info);
 void putc(char c);
 void write(const char *s);
 
+/* Set the framebuffer glyph colour (0x00RRGGBB). Serial stays plain text so
+ * CI logs and grep assertions are unaffected. */
+void set_fg(uint32_t rgb);
+
 /* Clear the framebuffer (scrolls away); safe when fb is not available. */
 void fb_clear(void);
 

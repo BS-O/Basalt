@@ -16,6 +16,9 @@ static volatile uint32_t *fb_base;
 static uint64_t fb_width, fb_height, fb_pitch;
 static int fb_active = 0;
 static uint64_t cur_x, cur_y; /* in pixels */
+static uint32_t fg_color = FG_WHITE;
+
+void fb_set_fg(uint32_t rgb) { fg_color = rgb & 0x00ffffffu; }
 
 void fb_init(void *addr, uint64_t width, uint64_t height, uint64_t pitch,
              uint16_t bpp, uint8_t memory_model)
@@ -92,6 +95,10 @@ void fb_putc(char c)
         cur_x = 0;
         return;
     }
+    if (c == '\b') {
+        if (cur_x >= GLYPH_W) cur_x -= GLYPH_W;
+        return;
+    }
 
     if (c < FONT_FIRST || c > FONT_LAST)
         c = '?';
@@ -104,7 +111,7 @@ void fb_putc(char c)
                                   (cur_y + row) * fb_pitch);
         for (int col = 0; col < GLYPH_W; col++) {
             if (bits & (0x80u >> col))
-                line[cur_x + col] = FG_WHITE;
+                line[cur_x + col] = fg_color;
         }
     }
 

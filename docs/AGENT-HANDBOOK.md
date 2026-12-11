@@ -9,7 +9,7 @@ page_lang: zh
 
 > **写给谁**：所有将参与 Basalt 后续开发的 AI 编码工具（opencode、Pi、trae、zcode、Codex、以及任何遵循 AGENTS.md 约定的 agent），以及新加入的人类协作者。
 > **怎么用**：先读仓库根目录的 `AGENTS.md`（30 秒速览 + 十大坑），再通读本文。读完你应当能够：不破坏任何东西地完成一次构建/冒烟/部署；理解每个历史决策的来龙去脉；避开前人踩过的全部坑；明确下一步该做什么、怎么做。
-> **最后更新**：2026-11-25 · 内核里程碑 M1 · 由 DSH 会话（lead）整理，历经 DeepSeek / GLM / Kimi / MiniMax 等多模型接力开发
+> **最后更新**：2026-12-11 · 内核里程碑 M2（稳固化 + shell 体验）
 
 ---
 
@@ -55,7 +55,7 @@ Basalt 是一个**自研 x86-64 操作系统内核**的教学/研究项目，仓
 | https://basalt-1057b3.pages.jihulab.net/ | ⚠️ 登录可见 | 极狐 Pages 镜像（实例级策略禁公开 + 证书曾过期，见 §8） |
 | ob.bsct.top | 预留 | EdgeOne 自定义域名候选（bsct.top 的 ICP 备案状态未确认，绑定前需确认） |
 
-## 3. 系统现状（内核 M1）
+## 3. 系统现状（内核 M2）
 
 ### 3.1 启动链路
 
@@ -63,10 +63,9 @@ Basalt 是一个**自研 x86-64 操作系统内核**的教学/研究项目，仓
 BIOS/UEFI
   → Limine v12.10.0（固件初始化、16→32→64 位长模式、建页表、装载 ELF 与插件模块、设 1024×768 图形模式）
   → boot/x86/entry64.S  boot_entry（Basalt 第一行代码）
-       串口探针 '1' → movabsq 切自建 16KiB 栈(.bss) → 探针 '2'
-       → lea framebuffer_request(%rip),%rdi → call kmain
+       movabsq 切自建 16KiB 栈(.bss) → lea framebuffer_request(%rip),%rdi → call kmain
   → kernel/kmain.cpp  探针 'K'
-       串口引导 → 横幅 → framebuffer → 内存(PMM) → 键盘 → 插件扫描/初始化
+       串口引导 → IDT → 横幅 → framebuffer → 内存(动态 PMM) → 键盘 → 插件扫描/初始化
        → "BasaltCore is ready. starting shell..."
   → kernel/shell/shell.c  bsh 交互 shell（PS/2 键盘 + framebuffer 回显，永不返回）
 ```
@@ -74,39 +73,46 @@ BIOS/UEFI
 ### 3.2 启动日志实录（COM1，无时间戳——用户拍板的"初代感"）
 
 ```
-12K!BasaltCore 0.1.0 (x86-64) - Limine Boot Protocol, base revision 3
+KBasaltCore 0.2.0 (x86-64) - Limine Boot Protocol, base revision 3
 Copyright (c) 2026 Basalt Project. booting...
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
 ttyS0    : COM1 16550, 115200 8N1 - debug/CI console
-mem     : usable 260492 KiB, 65377 frames managed by bitmap PMM (hhdm +0x0)
+idt0     : 32 exception gates installed (IRQs still disabled)
+mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B (hhdm +0xffff800000000000)
 i8042    : PS/2 keyboard ok (polled)
-plugins  : 1 plugin(s) detected: hello
+plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
+plugins  : init hello 0.2.0 (api 2)
+hello    : plugin running, kernel BasaltCore 0.2.0
+hello    : bspl api v2 (88-byte table), 260544 KiB usable
+hello    : frame at 0xffff80000007b000, rw check ok
+hello    : init done, 260544 KiB free
 plugins  : 1/1 initialized ok
 
 BasaltCore is ready. starting shell...
 
-BasaltCore shell (bsh) v0.1.0
+BasaltCore shell (bsh) v0.2.0
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
 basalt#
 ```
 
-开头的 `12K` 与 `!` 是调试探针字节（`1`=进入入口桩、`2`=栈切换完成、`K`=进入 kmain、`!=`framebuffer 不可用降级标记）。**它们是有意保留的诊断遗产**，清理决策见 §7.4。
+开头的 `K` 是保留的调试探针（进入 kmain）；`!` 仅在 framebuffer 初始化失败时出现。M0 的 `1`/`2` 探针已删除。
 
-### 3.3 子系统清单（M1 全部）
+### 3.3 子系统清单（M2 全部）
 
 | 子系统 | 入口文件 | 说明 |
 |---|---|---|
-| 引导请求 | `boot/limine/requests.c` | 6 组请求：base revision 3、framebuffer、memmap、hhdm、module（插件）、entry point |
-| 入口桩 | `boot/x86/entry64.S` | ~50 行；`movabsq` 取高地址；探针字节 |
-| 输出抽象 | `kernel/console/` | 双 sink（framebuffer 主显示 + COM1 调试串口）；`fb_clear()/fb_available()` |
-| kprintf | `kernel/lib/kprintf.cpp/.h` | `%s %c %d %u %x %%` + `kvprintf`（va_list 桥） |
-| PMM | `kernel/mm/pmm.c/.h` | 位图分配器：1 bit/4KiB 帧、first-fit 线性扫描、HHDM 偏移存储 |
-| PS/2 键盘 | `arch/x86/io/kbd.c/.h` | 轮询 scancode set-1 → ASCII（Shift/CapsLock；Enter=10 BS=8 Tab=9）；**无中断，用 `pause` 自旋** |
-| bsh shell | `kernel/shell/` | 纯 C 的 `shell.c` + `shell_cxx.cpp`（C-ABI 桥 sh_* 符号）；命令：help/ver/clear/echo/meminfo/plugins/halt |
-| 插件注册表 | `kernel/plugins/plugins.c/.h` + `bplugin.h` | 扫描 Limine module → BSPL v1/v2 头校验（偏移边界、重名、上限 16）→ `plugins_boot()` 建立可执行映射并调用入口，传入内核服务表；完整指南见 `docs/PLUGIN-GUIDE.md` |
+| 引导请求 | `boot/limine/requests.c` | 7 组请求：base revision 3、framebuffer、memmap、hhdm、可执行地址、module（插件）、entry point |
+| 入口桩 | `boot/x86/entry64.S` | ~50 行；`movabsq` 取高地址；只有 `K` 探针 |
+| 输出抽象 | `kernel/console/` | 双 sink（framebuffer 主显示 + COM1 调试串口）；颜色只作用于 fb，串口保持纯文本 |
+| kprintf | `kernel/lib/kprintf.cpp/.h` | `%s %c %d %u %x %%`（含 `%lx/%llx`）+ `kvprintf`（va_list 桥） |
+| IDT / panic | `arch/x86/cpu/idt.c`、`isr.S`、`kernel/panic/panic.c` | 32 个异常门；完整寄存器 + CR2/CR3 + 栈转储；IRQ 仍关闭 |
+| PMM | `kernel/mm/pmm.c/.h` | **动态位图**：按 memmap 大小在可用内存中定位，保留内核镜像/module/位图/0 页 |
+| PS/2 键盘 | `arch/x86/io/kbd.c/.h` | 轮询 scancode set-1；M2 支持 0xE0 方向键/Home/End/Delete；**仍无中断** |
+| bsh shell | `kernel/shell/` | 纯 C `shell.c` + `shell_cxx.cpp`；历史（Up/Down）、Tab 补全、fb 彩色输出、`panic` 自测 |
+| 插件注册表 | `kernel/plugins/plugins.c/.h` + `bplugin.h` | 扫描 Limine module → BSPL v1/v2 头校验 → 可执行映射 → 服务表；见 `docs/PLUGIN-GUIDE.md` |
 
 ### 3.4 BSPL 插件格式（v2，兼容 v1）
 
@@ -131,23 +137,29 @@ struct bspl_header {             // 共 32 字节
 
 ### 3.5 bsh shell 命令
 
-`help` `ver` `clear` `echo ...` `meminfo` `plugins` `halt`。行编辑支持退格（`\b \b` 可视擦除）与 Tab→空格；无历史、无补全、命令长上限 128；0 插件时横幅与 `plugins` 命令都输出 GitHub 搜索提示。
+`help` `ver` `clear` `echo ...` `meminfo` `plugins` `panic` `halt`。M2 增加：
+
+- **历史**：Up/Down 浏览最近 8 条非重复命令（kbd 已解析 0xE0 前缀）；
+- **Tab 补全**：只补命令名；唯一匹配直接补全并加空格，多匹配列出候选并重绘提示行；
+- **颜色**：提示符青色、错误红色、成功绿色、警告黄色、次要信息灰色；只影响 framebuffer，串口仍是纯文本，CI grep 不受影响；
+- **`panic` 自测**：执行 `int $3` → #BP → 完整 panic 转储并停机，用来验证 IDT 路径；
+- 行编辑仍支持退格（fb 现在正确实现 `\b` 光标左移 + 空格擦除）；命令长上限 128；0 插件时输出 GitHub 搜索提示。
 
 ### 3.6 已知 bug / 技术债（诚实清单）
 
 | # | 问题 | 位置 | 建议 |
 |---|---|---|---|
-| 1 | 启动日志 `hhdm +0x0`：HHDM 偏移被 `%x`（32 位）截断为 0，实际应为 `0xffff800000000000` 量级 | `kernel/kmain.cpp` 的 kprintf 调用 | 改用 `%llx` + `(unsigned long long)` |
-| 2 | PMM 位图静态容量：`MAX_FRAMES = 65536` 帧 = **256 MiB**，代码注释却写 "tracks up to 1 GiB"（数学错误）；更大内存会被静默截断 | `kernel/mm/pmm.c:16` | M2 改动态位图（按 max_paddr 从可用内存中挖位图） |
-| 3 | 探针字节 `1`/`2`/`K`/`!` 仍在串口输出 | `entry64.S`、`kmain.cpp` | CI 已改断言启动日志内容，探针可清理；`K` 建议保留 |
-| 4 | 无 IDT/异常处理：任何内核错误 = 三重故障直接重启，无 panic | 全局 | M2 首要任务 |
-| 5 | 键盘轮询 `pause` 自旋（无中断、无 IDT，`hlt` 会永久挂起） | `arch/x86/io/kbd.c` | 与 #4 一起解决（IRQ1 + 环形缓冲） |
-| 6 | fb 滚屏逐字节拷贝（1024×768 下可接受但慢） | `arch/x86/console/fb.c` | 低优先级 |
-| 7 | kbd 无 0xE0 扩展键前缀处理（方向键不可用） | `arch/x86/io/kbd.c` | shell history 前置条件 |
-| 8 | shell 命令分发是硬编码 strcmp 链 | `kernel/shell/shell.c` | 命令表重构 |
-| 9 | 版本字符串 "0.1.0" 在 kmain/shell/kprintf 注释多处硬编码 | 多处 | 抽 `kernel/version.h` |
-| 10 | `_config.yml` description 仍是 M0 文案；站点 title 是 "Basalt OS" 而品牌已改 BasaltCore | `docs/_config.yml` | 文案清理 |
-| 11 | M0 时代的探针 '1','2' 与 CI 断言解耦后未清理（同 #3） | — | — |
+| 1 | 键盘仍是轮询 `pause` 自旋；IDT 已装但 IRQ 关闭 | `arch/x86/io/kbd.c` | M3：PIC 重映射 + IRQ1 环形缓冲 |
+| 2 | 无自己的 GDT：IDT 复用 Limine 留下的 CS 选择子 | `arch/x86/cpu/idt.c` | 可工作但不算加固；M3 建 `gdt.c` + TSS |
+| 3 | 探针 `K`/`!` 仍在串口输出 | `entry64.S`、`kmain.cpp` | 有意保留，CI 不依赖 |
+| 4 | fb 滚屏逐字节拷贝（1024×768 可接受但慢） | `arch/x86/console/fb.c` | 低优先级 |
+| 5 | shell 命令分发是硬编码 strcmp 链；Tab 只补命令名 | `kernel/shell/shell.c` | 命令表重构；文件/参数补全等 VFS |
+| 6 | 版本字符串 "0.2.0" 在 kmain/shell/plugins.h 多处硬编码 | 多处 | 抽 `kernel/version.h` |
+| 7 | `panic` 是公开 shell 命令，误触即停机 | `kernel/shell/shell.c` | 可接受（自测用），文档已标注 |
+| 8 | 串口没有 shell 输入通道，CI 交互测试靠 QEMU monitor sendkey | `tools/m2-shell-test.sh` | 需要时再做 CONSOLE=serial 双向 |
+| 9 | 动态 PMM 只按 Limine memmap 保留内核/module/位图；framebuffer 依赖 Limine 标记 | `kernel/mm/pmm.c` | VMM 落地后统一管理 |
+| 10 | `_config.yml` description 已更新到 M2 | `docs/_config.yml` | 保持随里程碑更新 |
+| 11 | 站点首页/文档已以 M2 为主叙事 | `docs/index.html` 等 | 随里程碑继续同步 |
 
 ## 4. 网站现状
 
@@ -168,14 +180,14 @@ struct bspl_header {             // 共 32 字节
 - **内容面板** `.paper`：`rgba(6,10,24,0.52)` + `backdrop-filter: blur(26px) saturate(150%)`，max-width **1440px**（用户要求加宽后的值）；
 - **文档主题** `.paper.doc`：由页面 front matter `doc_theme: true` 触发——纯黑 `#0a0a0d` 底、白字、无模糊、`.md-page` max-width **1080px**（2026-11-22 应用户"略微缩窄"要求从 1200px 收窄；背景未动）；
 - **字体**：JetBrains Mono（Berkeley Mono 的开源替代，Google Fonts 加载；大陆访问 googleapis 偏慢，自托管是待办）；
-- **ASCII 图标体系**：`[+]` 特性、`[$]` 命令、`[*]`/`[#]` 章节标签、`M1 · xxx [x]` 里程碑——零 SVG；
+- **ASCII 图标体系**：`[+]` 特性、`[$]` 命令、`[*]`/`[#]` 章节标签、`M2 · xxx [x]` 里程碑——零 SVG；
 - **交互**：按压 `scale(0.95)`；语言切换胶囊（黑底白字分段）。
 
 ### 4.3 页面清单与双语机制
 
 | URL | 语言 | 内容 |
 |---|---|---|
-| `/` | 双语 chrome | 宣传首页（M1 内容：TUI 启动日志实录、特性列表、三秒上手、文档链接） |
+| `/` | 双语 chrome | 宣传首页（M2 内容：TUI 启动日志实录、特性列表、三秒上手、文档链接） |
 | `/PROJECT-GUIDE/` ↔ `/PROJECT-GUIDE/en/` | zh ↔ en | 项目详细指南（黑底文档主题） |
 | `/readme/` ↔ `/readme/en/` | zh ↔ en | README 渲染（黑底文档主题） |
 
@@ -212,7 +224,7 @@ struct bspl_header {             // 共 32 字节
 ```bash
 # 内核构建 + 冒烟（一切在 WSL Debian 里）
 wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make && make iso && make check'
-# 通过标志：CHECK PASSED: M1 boot log on COM1
+# 通过标志：CHECK PASSED: M2 boot log on COM1
 
 # 交互运行（QEMU 窗口，键盘直接敲 bsh）
 wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'
@@ -236,33 +248,36 @@ cd D:\Basalt; git add docs; git commit; git -c http.proxy=socks5h://127.0.0.1:10
 | 原始任务书 | Multiboot2 引导、8086→16→32/64 全自研、framebuffer 输出 hello world、25% 配额、四类事项须协商 | 部分被修订 |
 | **v2**（docs/TASK-SPEC.md） | 用户拍板改用 **Limine**（其现行版已删 Multiboot2）：协议改 Limine Boot Protocol；16 位/固件初始化归 Limine；Basalt 代码从 64 位入口开始 | ✅ M0 据此完成 |
 | **M1 扩围**（用户逐项批准） | 完整版内核：PMM + 初代风启动日志（无时间戳）+ **键盘+framebuffer shell**（用户明确不选串口通道）+ BSPL 插件机制；品牌改 BasaltCore；**内核不上传极狐** | ✅ 已完成并验证 |
-| 待定 | M2 及以后范围未拍板（§7 是建议非承诺） | — |
+| **M2 合并**（用户批准） | 原建议 M2（IDT+panic、动态 PMM）+ M3（历史/Tab/颜色）合并；明确只装 IDT、键盘仍轮询；颜色只上 framebuffer | ✅ 已完成并验证（ADR-008） |
+| 待定 | M3 及以后范围未拍板（§7 是建议非承诺） | — |
 
 **四类必须先问用户的事**（原始任务书条款，持续有效）：①引入任何开源项目；②可能损坏磁盘/覆盖引导区/修改宿主机的操作；③超出当前里程碑范围的额外功能；④与 x86 主体冲突的 arm64 做法。
 
 ## 7. 路线图（建议，均需用户确认后开工）
 
-### 7.1 M2 内核稳固化（推荐下一里程碑）
+### 7.1 M2 内核稳固化 + shell 体验（当前里程碑，已实现）
 
-| 任务 | 入口文件 | 验收标准 | 估量 |
+用户把原建议的 M2（稳固化）与 M3（shell 体验）合并为一个 M2。已完成：
+
+| 任务 | 入口文件 | 验收标准 | 状态 |
 |---|---|---|---|
-| IDT + 异常处理 + panic | 新建 `arch/x86/cpu/idt.c`、`isr.S`；kmain 注册 | 故意 `int $3`/空指针解引用 → 屏幕出寄存器转储 panic 而非三重重启 | ~250 行 |
-| 中断驱动键盘 + PIT tick | `kbd.c` 改 IRQ1 + 环形缓冲；PIT 100Hz | `kbd_getchar` 不再自旋；meminfo 可加 uptime | ~200 行 |
-| PMM 动态位图 | `pmm.c` | 2GiB VM 下 meminfo 正确；修 #2 注释错 | ~100 行 |
-| 修 hhdm 打印截断 | `kmain.cpp` | 日志显示真实 HHDM 值 | 10 分钟 |
-| 自己的 GDT | 新建 `arch/x86/cpu/gdt.c` | lgdt 后一切正常 | ~80 行 |
-| 串口双向 shell 开关 | Makefile `CONSOLE=serial` | CI 可脚本化交互测试 | ~80 行 |
+| IDT + 异常处理 + panic | `arch/x86/cpu/idt.c`、`isr.S`、`kernel/panic/panic.c` | `panic` 命令触发 #BP → 完整寄存器/CR2/CR3/栈转储并停机 | ✅ |
+| PMM 动态位图 + 保留区 | `kernel/mm/pmm.c` | 位图按 memmap 动态定位；内核/module/位图/0 页被保留 | ✅ |
+| 修 hhdm 打印截断 | `kmain.cpp` | 日志显示真实 HHDM 值 | ✅（M1 后期已完成） |
+| shell 历史 / Tab / 颜色 | `kernel/shell/shell.c`、`kbd.c`、`fb.c` | Up/Down 历史、命令名补全、fb 彩色输出 | ✅ |
+| 交互自动测试 | `tools/m2-shell-test.sh` + `make check-shell` | Tab/历史/panic 三条断言全过 | ✅ |
+| IRQ 键盘 + PIT、自己的 GDT | 新建 `gdt.c` 等 | — | ⏳ 留给 M3（本次明确只装 IDT） |
 
-### 7.2 M3 shell/体验
-
-bsh v2：命令历史（kbd 需先支持 0xE0 方向键）、Tab 补全、fb 颜色输出（fb_putc 加属性参数）、`uptime`/`splash` 等命令。
-
-### 7.3 M4 插件生态（Basalt 的差异化主线）
+### 7.2 M3 插件生态（Basalt 的差异化主线）
 
 1. **BSPL v2** ✅（ADR-007）：PIC + 显式可执行映射（`execmap.c`），插件入口真正执行；内核服务表 `struct bspl_api` 已随 `init` 传入；加固了偏移/重名/上限校验；
 2. **插件仓库模板**：GitHub 上建 basalt-plugin-template 仓 + 索引页（README 插件列表）；
 3. **`basalt plugin install` 体验**：需要先有 VFS/FAT（远期），或先用"构建期打包"过渡；
 4. **版本管理**：api 版本协商已做最低限度（1/2 接受、>2 拒绝、服务表按 size 前向兼容）；更细的语义版本待定。
+
+### 7.3 M4 内核深化（远期）
+
+IRQ 键盘/PIT、自己的 GDT/TSS、VMM（页表/HHDM 窗口 API）→ VFS+FAT → 用户态+syscall → SMP/APIC。每一步都要走"方案→确认→实现→验证"。
 
 ### 7.4 网站与治理待办
 
@@ -271,7 +286,7 @@ bsh v2：命令历史（kbd 需先支持 0xE0 方向键）、Tab 补全、fb 颜
 | GitHub Actions CI | ubuntu runner 跑 `make check`（apt 装 qemu/xorriso），README 加 badge |
 | EdgeOne 上线 | 用户在腾讯云控制台上传 `D:\Basalt-edgeone`（单文件或文件夹）；视备案情况绑 ob.bsct.top |
 | 字体自托管 | JetBrains Mono woff2 进 `docs/assets/fonts/`，摆脱 googleapis 依赖（大陆速度） |
-| 文案清理 | `_config.yml` description 更新到 M1；站点 title 决定用 "Basalt OS" 还是 "BasaltCore" |
+| 文案清理 | `_config.yml` description 更新到 M2；首页 hero 的 M1 叙事同步 |
 | 探针清理 | CI 断言已不依赖探针；删 '1'/'2'，'K' 保留（改动需重验 make check） |
 | 里程碑时间线页 | 站点加 /milestones/（C1 旧提案） |
 | 仓库门面 | About 描述、topics（osdev/x86-64/limine/kernel/cpp）、social preview（C2 旧提案） |
@@ -352,11 +367,13 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 
 ## 10. 文件索引（速查）
 
-> 逐文件详解看 `docs/PROJECT-GUIDE.md`（§4，比本文更细）。此处只列 M1 后新增/易混淆的：
+> 逐文件详解看 `docs/PROJECT-GUIDE.md`（§4，比本文更细）。此处只列 M1/M2 后新增/易混淆的：
 
-- `kernel/mm/pmm.c` — 位图 PMM（容量债 #2）
+- `kernel/mm/pmm.c` — 动态位图 PMM（保留内核/module/位图/0 页）
 - `kernel/lib/kprintf.cpp/.h` — 含 kvprintf（C 桥需要）
-- `arch/x86/io/kbd.c/.h` — 轮询键盘（pause 自旋）
+- `arch/x86/io/kbd.c/.h` — 轮询键盘（pause 自旋；0xE0 方向键）
+- `arch/x86/cpu/idt.c/.h` + `isr.S` — 32 个异常门；使用当前 CS 选择子
+- `kernel/panic/panic.c/.h` — 异常分发、完整寄存器/CR2/CR3/栈转储
 - `kernel/shell/shell.c` + `shell_cxx.cpp` — 纯 C shell + C-ABI 桥（这个双文件模式是"纯 C 命令层调 C++ 子系统"的既定模式，照抄即可）
 - `kernel/plugins/plugins.c/.h` — BSPL 注册表（偏移解析、服务表、可执行映射）
 - `kernel/plugins/bplugin.h` — 插件公开 ABI（头结构 + `bspl_api` + 入口类型）
@@ -364,7 +381,8 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 - `plugins/hello/` — 示例插件源码 + 链接脚本
 - `tools/bplugin.py` — 插件打包器（头 + payload + 字符串；与 bplugin.h 必须同步改）
 - `docs/PLUGIN-GUIDE.md` — 插件开发专用指南
-- `tools/m1-screendump.sh` — M1 截图
+- `tools/m2-shell-test.sh` — 交互测试（Tab/历史/panic），`make check-shell`
+- `tools/m2-screendump.sh` — M2 截图（截图后转 PNG 验证启动日志与 shell 颜色）
 - `limine.conf` — module_path 挂插件
 - `docs/AGENT-HANDBOOK.md` — 本文件（也是站点页面 /AGENT-HANDBOOK/）
 - `AGENTS.md`（仓库根）— agent 快速上手卡
@@ -374,13 +392,13 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 
 按性价比排序，全部走"方案→确认→实现→验证"：
 
-1. **修 hhdm 打印截断**（10 分钟，§3.6 #1）——热身；
-2. **GitHub Actions CI**：ubuntu 容器 `make check`（~1h）——从此每次 push 自动冒烟；
-3. **IDT + panic**（半天~1 天，§7.1）——内核从"错即重启"变"错能说话"，后续一切开发的调试体验质变；
-4. **PMM 动态位图**（半天）——解容量债；
+1. **M2 收尾**：站点/README 文案同步到 M2、`_config.yml` 更新（30 分钟）；
+2. **IRQ 键盘 + PIT**（§7.3）——把轮询换成 IRQ1 + 环形缓冲；
+3. **自己的 GDT/TSS**——IDT 不再借用 Limine 选择子；
+4. **VMM**——连续多帧分配、插件内存隔离的前提；
 5. **EdgeOne 上线**（用户控制台 10 分钟，agent 给指引）；
-6. **插件真 init** ✅ BSPL v2 PIC + 内核服务表（ADR-007）——生态起点；
-7. **网站字体自托管 + 文案清理**（30 分钟）。
+6. **插件仓库模板 + 索引页**（§7.2）；
+7. **M3 插件生态**其余项。
 
 **第一次接触本项目的验证清单**（证明你理解了环境）：`make check` 通过 → `make run` 键盘能敲 → `basalt.bsct.top` 三页可达 → 单文件 5 页签可切 → 能说出 Limine 三大坑。
 
@@ -406,9 +424,9 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 | Limine | 现代引导程序，BSD-2 许可；v12.10.0，Limine Boot Protocol base revision 3 |
 | HHDM | Higher-Half Direct Map——Limine 把全部物理内存映射到高半区的窗口，偏移经 hhdm 请求取得 |
 | BSPL | Basalt Plugin——本项目的插件二进制格式（v1：magic+api+init+偏移） |
-| bsh | basalt shell——M1 的 framebuffer 交互 shell |
+| bsh | basalt shell——M2 起带历史/Tab/颜色的 framebuffer 交互 shell |
 | paper / paper.doc | 网站的两套主题：渐变毛玻璃（首页）/ 纯黑阅读（文档页） |
-| 探针字节 | entry64.S/kmain 往 COM1 写的 '1'/'2'/'K'，用于 headless 判断引导推进到哪一 stage |
+| 探针字节 | entry64.S/kmain 往 COM1 写的 'K'（以及 fb 失败时的 '!'），用于 headless 判断引导推进到哪一 stage |
 | 三板斧 | screendump / info registers / -d int 三个 QEMU 监视器诊断手段 |
 
 ---

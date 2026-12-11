@@ -37,6 +37,14 @@ volatile struct limine_hhdm_request hhdm_request = {
     .response = 0,
 };
 
+/* Physical placement of the kernel image (PMM uses it to reserve the image). */
+__attribute__((used, section(".limine_requests")))
+volatile struct limine_executable_address_request executable_address_request = {
+    .id = LIMINE_EXECUTABLE_ADDRESS_REQUEST_ID,
+    .revision = 0,
+    .response = 0,
+};
+
 __attribute__((used, section(".limine_requests")))
 volatile struct limine_module_request module_request = {
     .id = LIMINE_MODULE_REQUEST_ID,

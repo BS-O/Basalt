@@ -9,11 +9,11 @@ pair_en: /PROJECT-GUIDE/en/
 # Basalt 项目详细指南
 
 > 覆盖仓库内**每一个文件**的用途、使用方法、修改指引与排障经验。
-> 适用于 `main` 分支 M0 里程碑（Limine 引导 / framebuffer + 串口 hello world）。
+> 适用于 `main` 分支 M2 里程碑（动态 PMM / IDT+panic / bsh shell 历史·补全·颜色 / BSPL v2 插件）。
 
 | | |
 |---|---|
-| 文档版本 | v1.0（随 M0 提交） |
+| 文档版本 | v2.2（随 M2 更新） |
 | 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录） |
 | 快速链接 | GitHub：<https://github.com/BS-O/Basalt> · 本页线上版见仓库 Pages |
 
@@ -21,7 +21,7 @@ pair_en: /PROJECT-GUIDE/en/
 
 ## 1. 项目是什么
 
-Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研 x86-64 内核**的教学/研究项目。当前里程碑 **M0** 严格限定范围：**能启动 + 输出 hello world**，不做进程、文件系统、网络、驱动等任何完整内核功能。
+Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研 x86-64 内核**的教学/研究项目。M0 只做“能启动 + hello world”；M1 加入位图 PMM、启动日志、键盘与 bsh shell、BSPL 插件；**当前 M2** 把内核稳固化（IDT + 完整 panic、动态 PMM）与 shell 体验（历史/Tab/颜色）合并完成。
 
 引导链路一图流：
 
@@ -66,7 +66,8 @@ cd /mnt/d/Basalt
 make          # 1) 生成字模头文件  2) 编译链接内核 → build/basalt.elf
 make iso      # 3) 编译 Limine 宿主工具  4) 组装 ISO  5) 写入 BIOS 引导记录
 make run      # 打开 QEMU 窗口：左上角黑底白字 "hello world"
-make check    # headless 冒烟：断言 COM1 出现 "hello world" → CHECK PASSED
+make check    # headless 冒烟：断言 COM1 出现 M2 启动日志 → CHECK PASSED
+make check-shell  # 交互冒烟：Tab / Up 历史 / panic 转储
 ```
 
 ### 2.3 常见问题
@@ -134,7 +135,7 @@ Basalt/
 
 逐段解释：
 
-- **探针 '1'**：直接轮询 COM1 LSR 端口(0x3FD)写 0x3F8——不依赖任何 C 代码，用于确认"CPU 确实进入了我们";
+- **探针 `K`**：`kmain` 往 COM1 写一个字节，供 headless 判断引导推进（`!` 仅在 fb 不可用时出现）；`1`/`2` 已在 M2 清理；
 - `movabsq $boot_stack_top, %rsp`：**必须用 64 位绝对寻址**。内核链接在高半区 `0xffffffff80000000`，普通 `movq` 的 32 位符号数装不下；
 - **探针 '2'**：自建 16KiB 栈（.bss，16 字节对齐）已就位；
 - `lea framebuffer_request(%rip), %rdi`：SysV AMD64 ABI 第 1 参，把请求结构地址交给 kmain；
@@ -160,7 +161,7 @@ Basalt/
 |---|---|
 | `kmain.cpp` | C++ 入口。`extern "C" void kmain(struct limine_framebuffer_request*)`：判空链（请求指针 → 响应 → framebuffer 数量）取第一块 framebuffer 填 `fb_info` → `console::init` → `write("hello world\n")` → `basalt::halt()`。探针 'K' 在函数第一行 |
 | `console/console.h/.cpp` | **输出抽象层**（架构无关）。`fb_info` 结构刻意不含 limine 类型（console 层不知道引导协议）；`init()` 装配串口（必装）+ framebuffer（可选）；`putc()` 对 `'\n'` 特判：fb 走换行、串口补 `\r\n`；`write()` 逐字符泵 |
-| `mm/pmm.h` | **占位接口**（M0 无实现）：`pmm_init/pmm_alloc_frame/pmm_free_frame` 签名已冻结，桩行为=空操作。M1 实现时消费 Limine memmap 请求 + HHDM |
+| `mm/pmm.h` | **M2 动态位图**：`pmm_init` 消费 Limine memmap + HHDM，保留内核/module/位图/0 页；提供位图地址与大小查询 |
 
 ### 4.6 lib/kstd/ —— freestanding 基础库
 
@@ -263,7 +264,8 @@ limine-bios-cd.bin + limine-uefi-cd.bin + limine.conf + basalt.elf    │
 | `font` | 重新生成 `terminus_font.h` | BDF + genfont.py |
 | `iso` | 编宿主工具 → 组 ISO → `bios-install` | ELF + limine.conf + 引导二进制 |
 | `run` | QEMU 带窗口运行 ISO | iso |
-| `check` | headless 冒烟：15s 超时，grep COM1 日志找 "hello world" | iso |
+| `check` | headless 冒烟：25s 超时（CI 传 90），grep COM1 日志找 M2 启动日志 + 插件 init | iso |
+| `check-shell` | 交互冒烟：QEMU monitor 发按键，断言 Tab 补全/Up 历史/panic 转储 | iso |
 | `clean` | 删除 build/ 与生成的字模头 | — |
 
 ### 5.3 编译选项逐条理由（KCFLAGS）
@@ -361,7 +363,7 @@ L0 boot/（asm+C）   只准 include limine.h
 | 问题 | 答案 |
 |---|---|
 | 链接时 RWX 段警告正常吗 | M0 的 PHDRS 已分段消除该警告；若再现属 freestanding 内核常见现象，先核对链接脚本分段 |
-| 为什么是 `12K` 开头 | 三个探针字节，见 §6.2；它们是无害的调试遗产，M1 清理时移除 |
+| 为什么是 `K` 开头 | `K` 是进入 kmain 的意图保留探针（`!` 仅在 fb 初始化失败时出现）；`1`/`2` 已在 M2 清理 |
 | 为什么 console 里没有 kprintf | M0 范围只到 write()；格式化打印留给 M1+（有意控制范围） |
 | Limine 屏幕上 PANIC 了怎么办 | 拍照/截屏读错误文本，对照 §6.3 三板斧与 ARCHITECTURE.md 踩坑记录 |
 | 为什么任务书从 Multiboot2 改成 Limine | Limine 现行版已移除 Multiboot2 支持；用户拍板修订任务书（ADR-002，修订对照见 TASK-SPEC.md） |
@@ -393,5 +395,22 @@ L0 boot/（asm+C）   只准 include limine.h
 | `tools/bplugin.py` | 打包 BSPL 插件（头 + 可选 payload + name/version），ISO 携带 hello 0.2.0 |
 | `tools/m1-screendump.sh` | M1 framebuffer 截图诊断脚本 |
 | `limine.conf` | 新增 `module_path` 挂载插件 |
+
+### 4.14 M2 新增/变更（2026-12-11）
+
+| 文件 | 用途 |
+|---|---|
+| `arch/x86/cpu/idt.c/.h` | 32 个异常门；复用当前 CS 选择子；IRQ 保持关闭 |
+| `arch/x86/cpu/isr.S` | 异常桩：统一 `[vector][err][iret frame]` 布局，保存 GPR 后调用 C |
+| `kernel/panic/panic.c/.h` | panic/trap 转储：向量、寄存器、CR2/CR3、栈顶；`panicking` 防递归 |
+| `kernel/mm/pmm.c/.h` | **动态位图**：按 memmap 定尺寸、在可用区选址；保留内核/module/位图/0 页；新增位图地址/大小查询 |
+| `boot/limine/requests.c` | 新增 `limine_executable_address_request`（取得内核物理基址） |
+| `linker/x86_64.ld` | 新增 `__kernel_start/__kernel_end` |
+| `arch/x86/io/kbd.c/.h` | 解析 0xE0 前缀；方向键/Home/End/Delete 返回 `KBD_KEY_*` |
+| `arch/x86/console/fb.c/.h` | 前景色 `fb_set_fg()`；正确的 `\b` 光标左移 |
+| `kernel/console/console.cpp/.h` | `console::set_fg()`（串口忽略颜色） |
+| `kernel/shell/shell.c` | 历史（8 条）、Tab 命令补全、fb 颜色、`panic` 自测命令 |
+| `tools/m2-shell-test.sh` | 交互测试脚本；对应 `make check-shell` |
+| `docs/adr/ADR-008-m2-hardening-shell.md` | 本次合并决策记录 |
 
 **品牌叙事**：仓库即 **BasaltCore**（Basalt 系统的核心内核）。README 与架构文档已写入"未来上线 Basalt 插件生态（basalt plugin）"路线；启动日志与 shell 横幅在 0 插件时提示 *"search 'basalt plugin' on GitHub"*。插件开发细节见 `docs/PLUGIN-GUIDE.md`。

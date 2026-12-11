@@ -1,13 +1,14 @@
 /*
  * Basalt - kernel entry point (L3, C++).
  *
- * M1: full bring-up with an early-Linux-flavoured boot log:
- *   banner -> memmap -> PMM -> framebuffer -> serial -> plugins -> shell
+ * M2: full bring-up with an early-Linux-flavoured boot log:
+ *   banner -> IDT -> framebuffer -> serial -> PMM -> keyboard -> plugins -> shell
  */
 #include <limine.h>
 
 #include "console/console.h"
 #include "cpu/halt.h"
+#include "cpu/idt.h"
 #include "lib/kprintf.h"
 #include "mm/pmm.h"
 #include "plugins/plugins.h"
@@ -23,7 +24,10 @@ extern "C" void kmain(struct limine_framebuffer_request *fb_request)
     /* ---- console: serial first (so the log can start), framebuffer next ---- */
     basalt::console::init(nullptr); /* serial-only boot strap */
 
-    kprintf("BasaltCore 0.1.0 (x86-64) - Limine Boot Protocol, base revision 3\n");
+    /* ---- exceptions: installed before anything can fault ---- */
+    idt_init();
+
+    kprintf("BasaltCore 0.2.0 (x86-64) - Limine Boot Protocol, base revision 3\n");
     kprintf("Copyright (c) 2026 Basalt Project. booting...\n\n");
 
     /* ---- framebuffer ---- */
@@ -52,12 +56,14 @@ extern "C" void kmain(struct limine_framebuffer_request *fb_request)
 
     /* ---- serial ---- */
     kprintf("ttyS0    : COM1 16550, 115200 8N1 - debug/CI console\n");
+    kprintf("idt0     : 32 exception gates installed (IRQs still disabled)\n");
 
     /* ---- memory ---- */
     uint64_t usable = pmm_init();
     if (usable) {
-        kprintf("mem     : usable %u KiB, %u frames managed by bitmap PMM (hhdm +0x%lx)\n",
-                (unsigned)(usable), (unsigned)pmm_total_frames(),
+        kprintf("mem     : %u KiB free, %u frames, dynamic bitmap %u B (hhdm +0x%lx)\n",
+                (unsigned)usable, (unsigned)pmm_total_frames(),
+                (unsigned)pmm_bitmap_bytes(),
                 (unsigned long long)pmm_hhdm_offset());
     } else {
         kprintf("mem     : WARNING - no usable memory map found, PMM offline\n");

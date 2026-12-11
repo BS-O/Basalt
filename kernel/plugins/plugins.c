@@ -171,7 +171,10 @@ static void api_free_frame(void *frame)
     pmm_free_frame((uint64_t)(uintptr_t)frame - pmm_hhdm_offset());
 }
 
-static uint64_t api_usable_kib(void) { return pmm_total_frames() * 4; }
+static uint64_t api_usable_kib(void)
+{
+    return (pmm_total_frames() - pmm_used_frames()) * 4;
+}
 
 static const struct bspl_api g_api = {
     .api_version = BSPL_API_VERSION,

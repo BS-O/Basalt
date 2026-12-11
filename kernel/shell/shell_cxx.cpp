@@ -15,6 +15,7 @@ extern "C" {
 void sh_putc(char c) { basalt::console::putc(c); }
 void sh_write(const char *s) { basalt::console::write(s); }
 void sh_clear(void) { basalt::console::fb_clear(); }
+void sh_set_fg(uint32_t rgb) { basalt::console::set_fg(rgb); }
 void sh_kprintf(const char *fmt, ...) { va_list ap; va_start(ap, fmt); kvprintf(fmt, ap); va_end(ap); }
 void sh_halt(void) { basalt::halt(); }
 uint64_t sh_pmm_total(void) { return pmm_total_frames(); }

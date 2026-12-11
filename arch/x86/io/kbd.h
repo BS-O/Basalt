@@ -1,16 +1,26 @@
-/* Basalt - PS/2 keyboard driver (M1): polled scancode set 1 -> ASCII. */
+/* Basalt - PS/2 keyboard driver (M1/M2): polled scancode set 1 -> keys. */
 #pragma once
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/* Non-ASCII keys returned by kbd_getchar(), above the 0x10ff range so they can
+ * never collide with an ASCII character. */
+#define KBD_KEY_UP    0x100
+#define KBD_KEY_DOWN  0x101
+#define KBD_KEY_LEFT  0x102
+#define KBD_KEY_RIGHT 0x103
+#define KBD_KEY_HOME  0x104
+#define KBD_KEY_END   0x105
+#define KBD_KEY_DEL   0x106
+
 /* Initialize the PS/2 controller (flush, enable port 1). */
 void kbd_init(void);
 
-/* Poll the keyboard; returns the next ASCII key, 0 if none.
- * Handles shift for letters/digits/symbols; Enter=10, Backspace=8, Tab=9. */
-char kbd_getchar(void);
+/* Block until a key is available. Returns an ASCII code, or one of the
+ * KBD_KEY_* values. Enter=10, Backspace=8, Tab=9. */
+int kbd_getchar(void);
 
 #ifdef __cplusplus
 }
