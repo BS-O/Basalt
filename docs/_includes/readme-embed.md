@@ -65,7 +65,7 @@ shell 命令：`help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`；
 - 没有任何插件时，会提示：*“search 'basalt plugin' on GitHub (github.com/BS-O/Basalt)”*；
 - 插件是经 Limine `module_path` 装载的 `BSPL` 格式平铺二进制；v2 支持真正的可执行入口，内核在调用前把模块映射改为可执行，并传入只读内核服务表（kprintf / 帧分配 / 内存统计 / halt 等）；
 - 示例 `hello 0.2.0` 由 `plugins/hello/` 构建，`tools/bplugin.py` 打包；
-- 详见 **[docs/PLUGIN-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PLUGIN-GUIDE.md)** 与 ADR-007；
+- 完整手册：**[docs/PLUGIN-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PLUGIN-GUIDE.md)**（ABI、编译链接、打包、挂载、调试、CI）与 ADR-007；
 - 未来计划：插件仓库索引、插件间调用 ABI、`basalt plugin install` 生态。
 
 ## 文档

@@ -41,7 +41,7 @@ wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'   # QEMU 窗口，�
 |---|---|
 | 完整交接手册（背景/挫折/路线图） | [docs/AGENT-HANDBOOK.md](docs/AGENT-HANDBOOK.md) |
 | 逐文件详解（中/英） | docs/PROJECT-GUIDE.md · docs/PROJECT-GUIDE-EN.md |
-| 插件开发指南（BSPL v2） | docs/PLUGIN-GUIDE.md |
+| 插件开发手册（BSPL v2：ABI/打包/挂载/调试） | docs/PLUGIN-GUIDE.md |
 | 架构设计 | docs/ARCHITECTURE.md |
 | 任务书（Limine 修订版） | docs/TASK-SPEC.md |
 | 决策记录 | docs/adr/ADR-001~008 |

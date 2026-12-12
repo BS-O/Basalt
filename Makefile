@@ -137,12 +137,15 @@ $(PLUGIN): $(PLUGIN_BIN) tools/bplugin.py
 	python3 tools/bplugin.py hello 0.2.0 $@ $(PLUGIN_BIN)
 
 # Guard against post-baseline instructions sneaking in from a distro compiler
-# default (BMI2 broke CI once: shrx -> #UD on QEMU's default CPU).
-check-isa: $(KERNEL)
-	@if objdump -d $(KERNEL) | grep -Eq '\b(shrx|shlx|sarx|bzhi|mulx|pdep|pext)\b'; then \
-	    echo "CHECK FAILED: BMI2/post-baseline instructions in $(KERNEL)"; exit 1; \
-	fi
-	@echo "CHECK PASSED: kernel targets baseline x86-64 (no BMI2)"
+# default (BMI2 broke CI once: shrx -> #UD on QEMU's default CPU). Plugins run
+# on the same CPU, so scan the example plugin ELF too.
+check-isa: $(KERNEL) $(PLUGIN_ELF)
+	@for f in $(KERNEL) $(PLUGIN_ELF); do \
+	    if objdump -d $$f | grep -Eq '\b(shrx|shlx|sarx|bzhi|mulx|pdep|pext)\b'; then \
+	        echo "CHECK FAILED: BMI2/post-baseline instructions in $$f"; exit 1; \
+	    fi; \
+	done
+	@echo "CHECK PASSED: kernel and plugin target baseline x86-64 (no BMI2)"
 
 # headless smoke test: pass if the M2 boot log reaches the shell banner
 # (25s: QEMU + SeaBIOS occasionally needs >15s on a loaded host; a real hang

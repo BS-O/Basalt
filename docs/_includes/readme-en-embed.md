@@ -67,7 +67,7 @@ Shell commands: `help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`; 
 - With no plugins installed, the kernel prints: *"search 'basalt plugin' on GitHub (github.com/BS-O/Basalt)"*;
 - A plugin is a flat `BSPL`-format binary loaded as a Limine `module_path` module. v2 plugins carry a real, position-independent entry point: the kernel makes the module mapping executable before calling it and passes a read-only service table (kprintf, frame allocation, memory stats, halt);
 - The sample `hello 0.2.0` lives in `plugins/hello/` and is packaged by `tools/bplugin.py`;
-- Full walkthrough: **[docs/PLUGIN-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PLUGIN-GUIDE.md)** and ADR-007;
+- Full manual: **[docs/PLUGIN-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PLUGIN-GUIDE.md)** (ABI, toolchain, packaging, mounting, debugging, CI) and ADR-007;
 - Planned: a plugin registry index, a plugin-to-plugin call ABI, and a `basalt plugin install` ecosystem.
 
 ## Documentation
