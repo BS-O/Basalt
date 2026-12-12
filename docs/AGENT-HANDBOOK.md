@@ -73,7 +73,7 @@ BIOS/UEFI
 ### 3.2 启动日志实录（COM1，无时间戳——用户拍板的"初代感"）
 
 ```
-KBasaltCore 0.2.1 (x86-64) - Limine Boot Protocol, base revision 3
+KBasaltCore 0.3.0 (x86-64) - Limine Boot Protocol, base revision 3
 Copyright (c) 2026 Basalt Project. booting...
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
@@ -83,7 +83,7 @@ mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B (hhdm +0xffff800
 i8042    : PS/2 keyboard ok (polled)
 plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
-hello    : plugin running, kernel BasaltCore 0.2.1
+hello    : plugin running, kernel BasaltCore 0.3.0
 hello    : bspl api v2 (88-byte table), 260544 KiB usable
 hello    : frame at 0xffff80000007b000, rw check ok
 hello    : init done, 260544 KiB free
@@ -91,7 +91,7 @@ plugins  : 1/1 initialized ok
 
 BasaltCore is ready. starting shell...
 
-BasaltCore shell (bsh) v0.2.1
+BasaltCore shell (bsh) v0.3.0
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
@@ -111,7 +111,7 @@ basalt#
 | IDT / panic | `arch/x86/cpu/idt.c`、`isr.S`、`kernel/panic/panic.c` | 32 个异常门；完整寄存器 + CR2/CR3 + 栈转储；IRQ 仍关闭 |
 | PMM | `kernel/mm/pmm.c/.h` | **动态位图**：按 memmap 大小在可用内存中定位，保留内核镜像/module/位图/0 页 |
 | PS/2 键盘 | `arch/x86/io/kbd.c/.h` | 轮询 scancode set-1；M2 支持 0xE0 方向键/Home/End/Delete；**仍无中断** |
-| bsh shell | `kernel/shell/` | 纯 C `shell.c` + `shell_cxx.cpp`；历史（Up/Down）、Tab 补全、fb 彩色输出、`panic` 自测 |
+| bsh shell | `kernel/shell/` | 纯 C `shell.c` + `shell_cxx.cpp`；历史（Up/Down）、Tab 补全、行编辑（Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl 快捷键）、fb 彩色输出、`panic` 自测 |
 | 插件注册表 | `kernel/plugins/plugins.c/.h` + `bplugin.h` | 扫描 Limine module → BSPL v1/v2 头校验 → 可执行映射 → 服务表；见 `docs/PLUGIN-GUIDE.md` |
 
 ### 3.4 BSPL 插件格式（v2，兼容 v1）
@@ -137,13 +137,13 @@ struct bspl_header {             // 共 32 字节
 
 ### 3.5 bsh shell 命令
 
-`help` `ver` `clear` `echo ...` `meminfo` `plugins` `panic` `halt`。M2 增加：
+`help` `ver` `clear` `echo ...` `meminfo` `plugins` `panic` `halt`。M2/M3 增加：
 
-- **历史**：Up/Down 浏览最近 8 条非重复命令（kbd 已解析 0xE0 前缀）；
+- **历史**：Up/Down 浏览最近 16 条非重复命令（kbd 已解析 0xE0 前缀）；
 - **Tab 补全**：只补命令名；唯一匹配直接补全并加空格，多匹配列出候选并重绘提示行；
 - **颜色**：提示符青色、错误红色、成功绿色、警告黄色、次要信息灰色；只影响 framebuffer，串口仍是纯文本，CI grep 不受影响；
 - **`panic` 自测**：执行 `int $3` → #BP → 完整 panic 转储并停机，用来验证 IDT 路径；
-- 行编辑仍支持退格（fb 现在正确实现 `\b` 光标左移 + 空格擦除）；命令长上限 128；0 插件时输出 GitHub 搜索提示。
+- **行编辑（M3）**：光标可在命令中间移动（Left/Right/Home/End/Delete）；Backspace/Delete 在光标处生效，插入字符会把后半行右移；Ctrl+A/B/D/E/F/K/L/U/W 提供同类操作，Ctrl+C 取消当前行；命令长上限 128；0 插件时输出 GitHub 搜索提示。
 
 ### 3.6 已知 bug / 技术债（诚实清单）
 
@@ -251,13 +251,14 @@ cd D:\Basalt; git add docs; git commit; git -c http.proxy=socks5h://127.0.0.1:10
 | **M1 扩围**（用户逐项批准） | 完整版内核：PMM + 初代风启动日志（无时间戳）+ **键盘+framebuffer shell**（用户明确不选串口通道）+ BSPL 插件机制；品牌改 BasaltCore；**内核不上传极狐** | ✅ 已完成并验证 |
 | **M2 合并**（用户批准） | 原建议 M2（IDT+panic、动态 PMM）+ M3（历史/Tab/颜色）合并；明确只装 IDT、键盘仍轮询；颜色只上 framebuffer | ✅ 已完成并验证（ADR-008） |
 | **M2.1 补丁**（用户批准） | 修复 framebuffer 不擦背景导致的 Up/Backspace 残影；版本字符串收敛到 `kernel/version.h`；发布 v0.2.1 | ✅ 已完成（ADR-009） |
-| 待定 | M3 及以后范围未拍板（§7 是建议非承诺） | — |
+| **M3 行编辑与键盘体验**（用户批准） | 行编辑与键盘体验：Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl+A/B/D/E/F/K/L/U/W/C、历史草稿恢复、Tab 补全改进；版本升 0.3.0/M3 | ✅ 已完成（ADR-010） |
+| 待定 | M4 及以后范围未拍板（§7 是建议非承诺） | — |
 
 **四类必须先问用户的事**（原始任务书条款，持续有效）：①引入任何开源项目；②可能损坏磁盘/覆盖引导区/修改宿主机的操作；③超出当前里程碑范围的额外功能；④与 x86 主体冲突的 arm64 做法。
 
 ## 7. 路线图（建议，均需用户确认后开工）
 
-### 7.1 M2 内核稳固化 + shell 体验（当前里程碑，已实现）
+### 7.1 M2 内核稳固化 + shell 体验 / M3 行编辑与键盘体验（当前里程碑，已实现）
 
 用户把原建议的 M2（稳固化）与 M3（shell 体验）合并为一个 M2。已完成：
 
@@ -268,7 +269,8 @@ cd D:\Basalt; git add docs; git commit; git -c http.proxy=socks5h://127.0.0.1:10
 | 修 hhdm 打印截断 | `kmain.cpp` | 日志显示真实 HHDM 值 | ✅（M1 后期已完成） |
 | shell 历史 / Tab / 颜色 | `kernel/shell/shell.c`、`kbd.c`、`fb.c` | Up/Down 历史、命令名补全、fb 彩色输出 | ✅ |
 | 交互自动测试 | `tools/m2-shell-test.sh` + `make check-shell` | Tab/历史/panic 三条断言全过 | ✅ |
-| IRQ 键盘 + PIT、自己的 GDT | 新建 `gdt.c` 等 | — | ⏳ 留给 M3（本次明确只装 IDT） |
+| 行编辑与键盘体验 | `kernel/shell/shell.c`、`arch/x86/io/kbd.c` | Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl+A/B/D/E/F/K/L/U/W、历史草稿恢复、Tab 补全改进 | ✅（ADR-010） |
+| IRQ 键盘 + PIT、自己的 GDT | 新建 `gdt.c` 等 | — | ⏳ 留给 M4（本次明确只装 IDT） |
 
 ### 7.2 M3 插件生态（Basalt 的差异化主线）
 
@@ -288,7 +290,7 @@ IRQ 键盘/PIT、自己的 GDT/TSS、VMM（页表/HHDM 窗口 API）→ VFS+FAT 
 | GitHub Actions CI | ubuntu runner 跑 `make check`（apt 装 qemu/xorriso），README 加 badge |
 | EdgeOne 上线 | 用户在腾讯云控制台上传 `D:\Basalt-edgeone`（单文件或文件夹）；视备案情况绑 ob.bsct.top |
 | 字体自托管 | JetBrains Mono woff2 进 `docs/assets/fonts/`，摆脱 googleapis 依赖（大陆速度） |
-| 文案清理 | `_config.yml` description 更新到 M2；首页 hero 的 M1 叙事同步 |
+| 文案清理 | `_config.yml` description 更新到 M3；首页 hero 的 M2 叙事同步 |
 | 探针清理 | CI 断言已不依赖探针；删 '1'/'2'，'K' 保留（改动需重验 make check） |
 | 里程碑时间线页 | 站点加 /milestones/（C1 旧提案） |
 | 仓库门面 | About 描述、topics（osdev/x86-64/limine/kernel/cpp）、social preview（C2 旧提案） |
@@ -384,6 +386,7 @@ VMM（页表/HHDM 窗口 API）→ VFS+FAT → 插件从文件系统装载 → �
 - `tools/bplugin.py` — 插件打包器（头 + payload + 字符串；与 bplugin.h 必须同步改）
 - `docs/PLUGIN-GUIDE.md` — 插件开发专用指南
 - `tools/m2-shell-test.sh` — 交互测试（Tab/历史/panic），`make check-shell`
+- `tools/m3-shell-test.sh` — 行编辑测试（Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl 快捷键、历史、panic），`make check-line`
 - `tools/m2-screendump.sh` — M2 截图（截图后转 PNG 验证启动日志与 shell 颜色）
 - `limine.conf` — module_path 挂插件
 - `docs/AGENT-HANDBOOK.md` — 本文件（也是站点页面 /AGENT-HANDBOOK/）

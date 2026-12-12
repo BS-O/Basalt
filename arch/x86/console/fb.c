@@ -50,6 +50,11 @@ int fb_ok(void)
     return fb_active;
 }
 
+uint64_t fb_columns(void)
+{
+    return fb_active ? fb_width / GLYPH_W : 0;
+}
+
 void fb_clear(void)
 {
     if (!fb_active) return;

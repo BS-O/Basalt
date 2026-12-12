@@ -1,4 +1,4 @@
-/* Basalt - PS/2 keyboard driver (M1/M2): polled scancode set 1 -> keys. */
+/* Basalt - PS/2 keyboard driver (M1/M2/M3): polled scancode set 1 -> keys. */
 #pragma once
 
 #ifdef __cplusplus

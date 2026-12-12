@@ -6,7 +6,7 @@
 ## 这是什么
 
 **BasaltCore** —— 自研 x86-64 内核（教学/研究），Limine 引导，C++17 子集 + C + GNU as。
-当前里程碑 **M2.1**（v0.2.1）：动态位图 PMM、IDT + 完整 panic 转储、初代 Unix 风启动日志、PS/2 键盘 + framebuffer shell（历史/Tab/颜色）、BSPL v2 插件机制；并修复 framebuffer 背景擦除（Up/Backspace 残影）。
+当前里程碑 **M3**（v0.3.0）：动态位图 PMM、IDT + 完整 panic 转储、初代 Unix 风启动日志、PS/2 键盘 + framebuffer shell（历史/Tab/颜色、行编辑与 Ctrl 快捷键）、BSPL v2 插件机制；含 v0.2.1 framebuffer 背景擦除修复。
 它是未来 **basalt 插件生态** 的内核核心。
 
 ## 30 秒上手（一切在 WSL Debian 里）

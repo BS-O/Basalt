@@ -21,7 +21,7 @@ pair_en: /PROJECT-GUIDE/en/
 
 ## 1. 项目是什么
 
-Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研 x86-64 内核**的教学/研究项目。M0 只做“能启动 + hello world”；M1 加入位图 PMM、启动日志、键盘与 bsh shell、BSPL 插件；**当前 M2** 把内核稳固化（IDT + 完整 panic、动态 PMM）与 shell 体验（历史/Tab/颜色）合并完成。
+Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研 x86-64 内核**的教学/研究项目。M0 只做“能启动 + hello world”；M1 加入位图 PMM、启动日志、键盘与 bsh shell、BSPL 插件；**当前 M3** 把内核稳固化（IDT + 完整 panic、动态 PMM）与 shell 体验（历史/Tab/颜色、行编辑与 Ctrl 快捷键）合并完成。
 
 引导链路一图流：
 
@@ -409,7 +409,7 @@ L0 boot/（asm+C）   只准 include limine.h
 | `arch/x86/io/kbd.c/.h` | 解析 0xE0 前缀；方向键/Home/End/Delete 返回 `KBD_KEY_*` |
 | `arch/x86/console/fb.c/.h` | 前景色 `fb_set_fg()`；正确的 `\b` 光标左移 |
 | `kernel/console/console.cpp/.h` | `console::set_fg()`（串口忽略颜色） |
-| `kernel/shell/shell.c` | 历史（8 条）、Tab 命令补全、fb 颜色、`panic` 自测命令 |
+| `kernel/shell/shell.c` | 历史（16 条）、Tab 命令补全、行编辑（Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl 快捷键）、fb 颜色、`panic` 自测命令 |
 | `tools/m2-shell-test.sh` | 交互测试脚本；对应 `make check-shell` |
 | `docs/adr/ADR-008-m2-hardening-shell.md` | 本次合并决策记录 |
 

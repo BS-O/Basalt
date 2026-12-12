@@ -1,10 +1,11 @@
 /*
- * Basalt - PS/2 keyboard driver (M1/M2).
+ * Basalt - PS/2 keyboard driver (M1/M2/M3).
  * Polled scancode set 1 translation, enough for the framebuffer shell.
  * 0x60 data / 0x64 status, i8042 semantics.
  *
- * M2 adds the 0xE0 prefix so arrow/Home/End/Delete reach the shell for command
- * history navigation. Interrupts remain disabled: M2 keeps polling.
+ * M2 added the 0xE0 prefix so arrows/Home/End/Delete reach the shell.
+ * M3 adds Ctrl (readline-style editing), fixes Caps Lock state, and keeps
+ * interrupts disabled: the shell still polls with pause.
  */
 #include "kbd.h"
 #include "io.h"
@@ -28,7 +29,8 @@ static const char sc_sh[128] = {
 };
 
 static int shift_down;
-static int caps_down;
+static int ctrl_down;
+static int caps_lock;
 static int e0_prefix;
 
 void kbd_init(void)
@@ -36,8 +38,29 @@ void kbd_init(void)
     /* drain any pending byte from the controller */
     while (inb(KBD_STATUS) & 1) (void)inb(KBD_DATA);
     shift_down = 0;
-    caps_down = 0;
+    ctrl_down = 0;
+    caps_lock = 0;
     e0_prefix = 0;
+}
+
+/* Caps Lock applies to letters; Shift cancels it, as on a normal keyboard. */
+static char translate(uint8_t sc)
+{
+    char c = shift_down ? sc_sh[sc] : sc_un[sc];
+    if (caps_lock) {
+        if (c >= 'a' && c <= 'z')
+            c = (char)(c - 'a' + 'A');
+        else if (shift_down && c >= 'A' && c <= 'Z')
+            c = (char)(c - 'A' + 'a');
+    }
+    return c;
+}
+
+static int ctrl_code(char c)
+{
+    if (c >= 'a' && c <= 'z') return c - 'a' + 1;
+    if (c >= 'A' && c <= 'Z') return c - 'A' + 1;
+    return 0;
 }
 
 int kbd_getchar(void)
@@ -50,17 +73,16 @@ int kbd_getchar(void)
 
             if (sc & 0x80) {
                 uint8_t brk = sc & 0x7f;
+                if (brk == 0x1d) ctrl_down = 0;
                 if (brk == 0x2a || brk == 0x36) shift_down = 0;
-                if (brk == 0x3a) caps_down = 0;
                 e0_prefix = 0;
                 continue;
             }
-            if (sc == 0x2a || sc == 0x36) { shift_down = 1; continue; }
-            if (sc == 0x3a) { caps_down = !caps_down; continue; }
 
             if (e0_prefix) {
                 e0_prefix = 0;
                 switch (sc) {
+                case 0x1d: ctrl_down = 1; break; /* right Ctrl */
                 case 0x48: return KBD_KEY_UP;
                 case 0x50: return KBD_KEY_DOWN;
                 case 0x4b: return KBD_KEY_LEFT;
@@ -75,9 +97,19 @@ int kbd_getchar(void)
                 continue;
             }
 
+            if (sc == 0x1d) { ctrl_down = 1; continue; }
+            if (sc == 0x2a || sc == 0x36) { shift_down = 1; continue; }
+            if (sc == 0x3a) { caps_lock = !caps_lock; continue; }
+
             if (sc >= 128) continue;
-            char c = shift_down ? sc_sh[sc] : sc_un[sc];
-            if (caps_down && c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+            char c = translate(sc);
+            if (ctrl_down) {
+                if (sc == 0x1c) return '\n'; /* Ctrl+Enter */
+                if (sc == 0x1a) return 27;   /* Ctrl+[ = Esc */
+                int code = ctrl_code(c);
+                if (code != 0) return code;
+                continue;                    /* other Ctrl chords: ignore */
+            }
             if (c != 0) return c;
         }
         /* no interrupts are enabled - spin briefly instead of hlt */

@@ -23,7 +23,7 @@ pair_zh: /PROJECT-GUIDE/
 
 ## 1. What the project is
 
-Basalt (玄武岩 — the strongest layer of stone beneath the earth's crust) is a **self-built x86-64 kernel** for education/research. M0 was "boot + hello world"; M1 added the bitmap PMM, boot log, keyboard, `bsh` shell and BSPL plugins. **M2** merges kernel hardening (IDT + full panic dump, dynamic PMM) with shell experience (history, Tab completion, colour). The repository is **BasaltCore** — the kernel core of the future Basalt plugin ecosystem.
+Basalt (玄武岩 — the strongest layer of stone beneath the earth's crust) is a **self-built x86-64 kernel** for education/research. M0 was "boot + hello world"; M1 added the bitmap PMM, boot log, keyboard, `bsh` shell and BSPL plugins. **M2** merges kernel hardening (IDT + full panic dump, dynamic PMM) with shell experience (history, Tab completion, colour); **M3** adds line editing and Ctrl chords. The repository is **BasaltCore** — the kernel core of the future Basalt plugin ecosystem.
 
 Boot chain at a glance:
 
@@ -398,7 +398,7 @@ extern "C" at every language boundary
 | `arch/x86/io/kbd.c/.h` | Handles the 0xE0 prefix; arrows/Home/End/Delete return `KBD_KEY_*` |
 | `arch/x86/console/fb.c/.h` | Foreground colour (`fb_set_fg`) and correct `\b` cursor movement |
 | `kernel/console/console.cpp/.h` | `console::set_fg()` (serial ignores colour) |
-| `kernel/shell/shell.c` | History (8 entries), Tab command completion, colour, `panic` self-test |
+| `kernel/shell/shell.c` | History (16 entries), Tab command completion, line editing (Left/Right/Home/End/Delete, mid-line insert/delete, Ctrl chords), colour, `panic` self-test |
 | `tools/m2-shell-test.sh` | Interactive test; `make check-shell` |
 | `docs/adr/ADR-008-m2-hardening-shell.md` | Decision record for the merged milestone |
 

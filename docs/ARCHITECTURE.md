@@ -9,7 +9,7 @@
 | 目标架构 | x86-64 主体；arm64 仅占位（ADR-006） |
 | 引导 | Limine Boot Protocol（ADR-002，任务书已修订，见 docs/TASK-SPEC.md） |
 | 语言策略 | C++17 子集（子系统层） + C（硬件层） + 汇编（入口桩 + 异常桩） |
-| 状态 | ✅ M2：动态位图 PMM + IDT/panic + 初代 Linux 风启动日志 + bsh shell（历史/Tab/颜色）+ BSPL v2 插件 |
+| 状态 | ✅ M3：动态位图 PMM + IDT/panic + 初代 Linux 风启动日志 + bsh shell（历史/Tab/颜色、行编辑与 Ctrl 快捷键）+ BSPL v2 插件 |
 
 ---
 
@@ -139,7 +139,7 @@ namespace basalt::console {
 | 启动日志 | `kernel/kmain.cpp` | 初代 Linux 风逐行日志（无时间戳）：fb0/ttyS0/idt0/mem/i8042/plugins |
 | kprintf | `kernel/lib/kprintf.cpp` | %s %c %d %u %x 子集 + kvprintf(va_list) C-ABI 桥 |
 | PS/2 键盘 | `arch/x86/io/kbd.c` | 轮询式 scancode set-1 → ASCII/方向键（含 Shift/CapsLock、0xE0 前缀） |
-| bsh shell | `kernel/shell/` | help/ver/clear/echo/meminfo/plugins/panic/halt；历史、Tab 补全、fb 彩色输出；C-ABI 桥 |
+| bsh shell | `kernel/shell/` | help/ver/clear/echo/meminfo/plugins/panic/halt；历史、Tab 补全、行编辑（Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl 快捷键）、fb 彩色输出；C-ABI 桥 |
 | 插件机制 | `kernel/plugins/` + `arch/x86/cpu/execmap.c` | Limine module 装载的 BSPL v2 插件；内核建立可执行映射后调用入口并传入只读服务表；启动与 shell 横幅均报告插件数与状态，0 个时提示去 GitHub 搜 'basalt plugin' |
 
 **插件格式（BSPL v2，兼容 v1）**：32 字节头 `magic 'BSPL' + api(2) + init/name/version 模块内偏移`；payload 为位置无关代码（链接到 0），`tools/bplugin.py` 打包，`limine.conf` 的 `module_path` 挂载，示例见 `plugins/hello/`。完整规范见 `docs/PLUGIN-GUIDE.md` 与 ADR-007。

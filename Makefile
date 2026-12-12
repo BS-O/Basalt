@@ -56,7 +56,7 @@ vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kern
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins
 vpath %.S   boot/x86 arch/x86/cpu
 
-.PHONY: all iso run check check-isa check-shell font site clean
+.PHONY: all iso run check check-isa check-shell check-line font site clean
 
 all: $(KERNEL)
 
@@ -147,7 +147,7 @@ check-isa: $(KERNEL) $(PLUGIN_ELF)
 	done
 	@echo "CHECK PASSED: kernel and plugin target baseline x86-64 (no BMI2)"
 
-# headless smoke test: pass if the M2 boot log reaches the shell banner
+# headless smoke test: pass if the boot log reaches the shell banner
 # (25s: QEMU + SeaBIOS occasionally needs >15s on a loaded host; a real hang
 # still fails, just later). CI overrides CHECK_TIMEOUT for slow TCG runners.
 CHECK_TIMEOUT ?= 25
@@ -159,12 +159,16 @@ check: $(ISO)
 	@grep -q "BasaltCore is ready" $(BUILD)/serial.log \
 	    && grep -q "plugins" $(BUILD)/serial.log \
 	    && grep -q "hello    : init done" $(BUILD)/serial.log \
-	    && echo "CHECK PASSED: M2 boot log on COM1" \
+	    && echo "CHECK PASSED: boot log on COM1" \
 	    || { echo "CHECK FAILED (see $(BUILD)/serial.log)"; exit 1; }
 
-# Interactive M2 smoke test: Tab completion, history (Up), panic register dump.
+# Interactive shell smoke test: Tab completion, history (Up), panic register dump.
 check-shell: $(ISO)
 	@bash tools/m2-shell-test.sh
+
+# M3 line editor: arrows/Home/End/Delete, Ctrl chords, history and panic.
+check-line: $(ISO)
+	@bash tools/m3-shell-test.sh
 
 clean:
 	rm -rf $(BUILD) $(FONT)

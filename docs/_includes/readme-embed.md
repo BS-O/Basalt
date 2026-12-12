@@ -8,7 +8,7 @@ BasaltCore 是 **Basalt 系统的核心内核**：一个从裸机开始构建的
 
 | | |
 |---|---|
-| 当前里程碑 | **M2.1**（v0.2.1）：M2 全部能力 + framebuffer 背景擦除修复 |
+| 当前里程碑 | **M3**（v0.3.0）：行编辑与键盘体验——光标移动、行中插入/删除、Ctrl 快捷键、16 条历史 |
 | 引导 | Limine Boot Protocol（v12.10.0） |
 | 语言 | C++17 子集（子系统层）+ C（硬件层）+ GNU as（入口桩 + 异常桩） |
 | 运行 | WSL2 + QEMU，一切在模拟器中，不碰真实磁盘 |
@@ -19,14 +19,15 @@ BasaltCore 是 **Basalt 系统的核心内核**：一个从裸机开始构建的
 cd /mnt/d/Basalt     # WSL2 Debian
 make && make iso     # 内核 ELF → 含示例插件的可引导 ISO
 make run             # QEMU 窗口：启动日志 → bsh shell（键盘直接输入）
-make check           # headless 冒烟：断言 COM1 出现 M2.1 启动日志
+make check           # headless 冒烟：断言 COM1 出现启动日志
 make check-shell     # 交互冒烟：Tab 补全 / Up 历史 / panic 转储
+make check-line      # M3 行编辑：方向键/Home/End/Delete/Ctrl 快捷键
 ```
 
 启动后你会看到初代 Linux 风格的启动横幅与逐行日志，随后进入 **bsh** shell：
 
 ```
-KBasaltCore 0.2.1 (x86-64) - Limine Boot Protocol, base revision 3
+KBasaltCore 0.3.0 (x86-64) - Limine Boot Protocol, base revision 3
 Copyright (c) 2026 Basalt Project. booting...
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
@@ -36,13 +37,13 @@ mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B (hhdm +0xffff800
 i8042    : PS/2 keyboard ok (polled)
 plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
-hello    : plugin running, kernel BasaltCore 0.2.1
+hello    : plugin running, kernel BasaltCore 0.3.0
 hello    : init done, 260544 KiB free
 plugins  : 1/1 initialized ok
 
 BasaltCore is ready. starting shell...
 
-BasaltCore shell (bsh) v0.2.1
+BasaltCore shell (bsh) v0.3.0
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
@@ -51,7 +52,15 @@ basalt# plugins
   [0] hello 0.2.0  api 2  ok
 ```
 
-shell 命令：`help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`；Up/Down 历史、Tab 补全命令名、framebuffer 彩色输出（串口保持纯文本）。
+shell 命令：`help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`。行编辑：Left/Right/Home/End/Delete、行中插入与退格、Ctrl+A/B/D/E/F/K/L/U/W、Ctrl+C 取消；Up/Down 历史（16 条）、Tab 补全命令名；framebuffer 彩色输出（串口保持纯文本）。
+
+## 行编辑与键盘（M3）
+
+- 光标可在命令中间移动，Backspace/Delete 在光标处生效，插入字符会把后半行右移；
+- Home/End、Left/Right、Delete 直接来自 PS/2 的 0xE0 扩展键；Ctrl+A/E/B/F 提供同类操作；
+- Ctrl+U 清空整行，Ctrl+K 删到行尾，Ctrl+W 删除前一个词，Ctrl+L 清屏并重绘，Ctrl+C 放弃当前行；
+- 编辑容量按 framebuffer 列数计算（1024×768 下 119 字节），保证命令行不跨行；
+- 键盘**仍是轮询**，没有启用 IRQ/PIC；异常仍由 IDT/panic 接管。
 
 ## 内核稳固化（M2）
 
@@ -75,7 +84,7 @@ shell 命令：`help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`；
 - [docs/PROJECT-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PROJECT-GUIDE.md) —— 每个文件的用途与用法
 - [docs/ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md) —— 分层架构与引导链路
 - [docs/TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md) —— 任务书 v2（Limine 修订版）
-- [docs/adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr/) —— 决策记录 ADR-001~006
+- [docs/adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr/) —— 决策记录 ADR-001~010
 - 网站：<https://basalt.bsct.top/>（GitHub Pages）
 
 ## 许可与配额

@@ -12,6 +12,7 @@ void fb_init(void *addr, uint64_t width, uint64_t height, uint64_t pitch,
 void fb_putc(char c);
 void fb_clear(void);
 int fb_ok(void);
+uint64_t fb_columns(void);
 void fb_set_fg(uint32_t rgb);
 }
 
@@ -19,6 +20,7 @@ namespace basalt::console {
 
 void fb_clear(void) { ::fb_clear(); }
 int fb_available(void) { return ::fb_ok(); }
+uint64_t columns(void) { return ::fb_columns(); }
 
 void init(const fb_info *info)
 {

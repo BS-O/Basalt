@@ -33,6 +33,9 @@ jobs:
       - name: interactive shell test (Tab/history/panic dump)
         run: make check-shell
 
+      - name: line editing test (M3)
+        run: make check-line
+
       - name: boot diagnostics (on failure)
         if: failure()
         run: |
@@ -53,6 +56,7 @@ jobs:
           path: |
             build/serial.log
             build/m2-shell-test.log
+            build/m3-shell-test.log
             build/qemu-int.log
           if-no-files-found: ignore
 

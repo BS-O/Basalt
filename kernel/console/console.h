@@ -34,4 +34,7 @@ void fb_clear(void);
 /* Nonzero if a usable 32bpp RGB framebuffer is active. */
 int fb_available(void);
 
+/* Text columns available on the framebuffer, 0 when it is unavailable. */
+uint64_t columns(void);
+
 } // namespace basalt::console
