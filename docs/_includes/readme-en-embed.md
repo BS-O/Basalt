@@ -10,7 +10,7 @@ BasaltCore is the **core kernel of the Basalt system**: a self-built x86-64 kern
 
 | | |
 |---|---|
-| Current milestone | **M2**: dynamic bitmap PMM + IDT/full panic dump + early-Unix/Linux-style boot log + framebuffer shell (history/Tab/colour) + plugin mechanism |
+| Current milestone | **M2.1** (v0.2.1): all of M2 plus the framebuffer background-erase fix |
 | Boot | Limine Boot Protocol (v12.10.0) |
 | Languages | C++17 subset (subsystem layer) + C (hardware layer) + GNU as (entry + exception stubs) |
 | Runs on | WSL2 + QEMU — everything inside an emulator, never touching a real disk |
@@ -21,14 +21,14 @@ BasaltCore is the **core kernel of the Basalt system**: a self-built x86-64 kern
 cd /mnt/d/Basalt     # WSL2 Debian
 make && make iso     # kernel ELF -> bootable ISO with a sample plugin
 make run             # QEMU window: boot log -> bsh shell (type on the keyboard)
-make check           # headless smoke test: assert the M2 boot log on COM1
+make check           # headless smoke test: assert the M2.1 boot log on COM1
 make check-shell     # interactive smoke test: Tab / history / panic dump
 ```
 
 On boot you get an early-Linux-style banner and line-by-line log, then the **bsh** shell:
 
 ```
-KBasaltCore 0.2.0 (x86-64) - Limine Boot Protocol, base revision 3
+KBasaltCore 0.2.1 (x86-64) - Limine Boot Protocol, base revision 3
 Copyright (c) 2026 Basalt Project. booting...
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
@@ -38,13 +38,13 @@ mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B (hhdm +0xffff800
 i8042    : PS/2 keyboard ok (polled)
 plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
-hello    : plugin running, kernel BasaltCore 0.2.0
+hello    : plugin running, kernel BasaltCore 0.2.1
 hello    : init done, 260544 KiB free
 plugins  : 1/1 initialized ok
 
 BasaltCore is ready. starting shell...
 
-BasaltCore shell (bsh) v0.2.0
+BasaltCore shell (bsh) v0.2.1
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
@@ -75,7 +75,7 @@ Shell commands: `help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`; 
 - [docs/PROJECT-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PROJECT-GUIDE.md) — purpose and usage of every file (Chinese; [English guide](https://github.com/BS-O/Basalt/blob/main/docs/PROJECT-GUIDE-EN.md))
 - [docs/ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md) — layering and the boot chain
 - [docs/TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md) — task spec v2 (Limine revision)
-- [docs/adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr/) — decision records ADR-001~008
+- [docs/adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr/) — decision records ADR-001~006
 - Website: <https://basalt.bsct.top/> (GitHub Pages)
 
 ## License and quota

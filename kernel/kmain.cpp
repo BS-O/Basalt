@@ -14,6 +14,7 @@
 #include "plugins/plugins.h"
 #include "shell/shell.h"
 #include "string.h"
+#include "version.h"
 
 extern "C" void dbg_mark(char c);
 
@@ -27,7 +28,8 @@ extern "C" void kmain(struct limine_framebuffer_request *fb_request)
     /* ---- exceptions: installed before anything can fault ---- */
     idt_init();
 
-    kprintf("BasaltCore 0.2.0 (x86-64) - Limine Boot Protocol, base revision 3\n");
+    kprintf("BasaltCore %s (x86-64) - Limine Boot Protocol, base revision 3\n",
+            BASALT_VERSION);
     kprintf("Copyright (c) 2026 Basalt Project. booting...\n\n");
 
     /* ---- framebuffer ---- */

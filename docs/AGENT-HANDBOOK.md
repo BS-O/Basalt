@@ -73,7 +73,7 @@ BIOS/UEFI
 ### 3.2 启动日志实录（COM1，无时间戳——用户拍板的"初代感"）
 
 ```
-KBasaltCore 0.2.0 (x86-64) - Limine Boot Protocol, base revision 3
+KBasaltCore 0.2.1 (x86-64) - Limine Boot Protocol, base revision 3
 Copyright (c) 2026 Basalt Project. booting...
 
 fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
@@ -83,7 +83,7 @@ mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B (hhdm +0xffff800
 i8042    : PS/2 keyboard ok (polled)
 plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
-hello    : plugin running, kernel BasaltCore 0.2.0
+hello    : plugin running, kernel BasaltCore 0.2.1
 hello    : bspl api v2 (88-byte table), 260544 KiB usable
 hello    : frame at 0xffff80000007b000, rw check ok
 hello    : init done, 260544 KiB free
@@ -91,7 +91,7 @@ plugins  : 1/1 initialized ok
 
 BasaltCore is ready. starting shell...
 
-BasaltCore shell (bsh) v0.2.0
+BasaltCore shell (bsh) v0.2.1
 1 plugin(s) installed: hello
 Type 'help' for commands.
 
@@ -154,7 +154,7 @@ struct bspl_header {             // 共 32 字节
 | 3 | 探针 `K`/`!` 仍在串口输出 | `entry64.S`、`kmain.cpp` | 有意保留，CI 不依赖 |
 | 4 | fb 滚屏逐字节拷贝（1024×768 可接受但慢） | `arch/x86/console/fb.c` | 低优先级 |
 | 5 | shell 命令分发是硬编码 strcmp 链；Tab 只补命令名 | `kernel/shell/shell.c` | 命令表重构；文件/参数补全等 VFS |
-| 6 | 版本字符串 "0.2.0" 在 kmain/shell/plugins.h 多处硬编码 | 多处 | 抽 `kernel/version.h` |
+| 6 | ~~版本字符串在 kmain/shell/plugins.h 多处硬编码~~ | 已抽 `kernel/version.h` | ✅ M2.1 完成 |
 | 7 | `panic` 是公开 shell 命令，误触即停机 | `kernel/shell/shell.c` | 可接受（自测用），文档已标注 |
 | 8 | 串口没有 shell 输入通道，CI 交互测试靠 QEMU monitor sendkey | `tools/m2-shell-test.sh` | 需要时再做 CONSOLE=serial 双向 |
 | 9 | 动态 PMM 只按 Limine memmap 保留内核/module/位图；framebuffer 依赖 Limine 标记 | `kernel/mm/pmm.c` | VMM 落地后统一管理 |
@@ -250,6 +250,7 @@ cd D:\Basalt; git add docs; git commit; git -c http.proxy=socks5h://127.0.0.1:10
 | **v2**（docs/TASK-SPEC.md） | 用户拍板改用 **Limine**（其现行版已删 Multiboot2）：协议改 Limine Boot Protocol；16 位/固件初始化归 Limine；Basalt 代码从 64 位入口开始 | ✅ M0 据此完成 |
 | **M1 扩围**（用户逐项批准） | 完整版内核：PMM + 初代风启动日志（无时间戳）+ **键盘+framebuffer shell**（用户明确不选串口通道）+ BSPL 插件机制；品牌改 BasaltCore；**内核不上传极狐** | ✅ 已完成并验证 |
 | **M2 合并**（用户批准） | 原建议 M2（IDT+panic、动态 PMM）+ M3（历史/Tab/颜色）合并；明确只装 IDT、键盘仍轮询；颜色只上 framebuffer | ✅ 已完成并验证（ADR-008） |
+| **M2.1 补丁**（用户批准） | 修复 framebuffer 不擦背景导致的 Up/Backspace 残影；版本字符串收敛到 `kernel/version.h`；发布 v0.2.1 | ✅ 已完成（ADR-009） |
 | 待定 | M3 及以后范围未拍板（§7 是建议非承诺） | — |
 
 **四类必须先问用户的事**（原始任务书条款，持续有效）：①引入任何开源项目；②可能损坏磁盘/覆盖引导区/修改宿主机的操作；③超出当前里程碑范围的额外功能；④与 x86 主体冲突的 arm64 做法。

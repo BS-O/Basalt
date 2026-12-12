@@ -8,7 +8,7 @@ page_lang: zh
 # Basalt 插件开发手册（BSPL v2）
 
 > **读者**：想给 BasaltCore 写插件的人，以及维护插件加载器的内核贡献者。
-> **基线**：BasaltCore 0.2.0（M2）、BSPL API v2、88 字节服务表。文中数值取自 256 MiB QEMU 实例，实际会随内存与构建变化。
+> **基线**：BasaltCore 0.2.1（M2.1）、BSPL API v2、88 字节服务表。文中数值取自 256 MiB QEMU 实例，实际会随内存与构建变化。
 > **验证**：手册里的两个完整示例 `demo`、`membar` 都已按文中编译/打包步骤构建，并与 `hello` 一起实际装入 ISO 启动，日志为 `3/3 initialized ok`。
 
 ---
@@ -71,7 +71,7 @@ CHECK PASSED: M2 boot log on COM1
 ```
 plugins  : 1 plugin(s) detected: hello 0.2.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
-hello    : plugin running, kernel BasaltCore 0.2.0
+hello    : plugin running, kernel BasaltCore 0.2.1
 hello    : bspl api v2 (88-byte table), 260424 KiB usable
 hello    : frame at 0xffff80000007b000, rw check ok
 hello    : init done, 260424 KiB free
@@ -269,7 +269,7 @@ plugins  : 2 plugin(s) detected: hello 0.2.0(api 2) demo 0.1.0(api 2)
 plugins  : init hello 0.2.0 (api 2)
 ...
 plugins  : init demo 0.1.0 (api 2)
-demo     : hello from a plugin, kernel BasaltCore 0.2.0
+demo     : hello from a plugin, kernel BasaltCore 0.2.1
 demo     : frame ffff80000007b000 rw ok
 plugins  : 2/2 initialized ok
 ```
@@ -432,7 +432,7 @@ struct bspl_api {
 | `api_version` | 当前 `2` |
 | `size` | 表字节数。新内核只在**尾部追加**字段并增大它，不重排 |
 | `kernel_name` | `"BasaltCore"` |
-| `kernel_version` | 例如 `"0.2.0"` |
+| `kernel_version` | 例如 `"0.2.1"` |
 | `kprintf` | 内核日志格式化器，输出到 framebuffer + COM1；格式子集见 §8.2 |
 | `putc` | 单字符输出；`'\n'` 在串口侧展开为 CRLF |
 | `fb_clear` | 清 framebuffer；无 framebuffer 时安全返回，不影响串口 |

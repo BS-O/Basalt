@@ -30,7 +30,7 @@ send() {
 
 fail=0
 grep -q "Memory:" "$LOG" || { echo "FAIL: meminfo not reached (Tab completion)"; fail=1; }
-n=$(grep -c "BasaltCore 0.2.0 (M2)" "$LOG" || true)
+n=$(grep -c "BasaltCore 0.2.1 (M2.1)" "$LOG" || true)
 [ "$n" -ge 2 ] || { echo "FAIL: history rerun missing (ver count=$n)"; fail=1; }
 grep -q "PANIC: exception 3 #BP breakpoint" "$LOG" || { echo "FAIL: no #BP panic dump"; fail=1; }
 grep -q "System halted. Reboot required." "$LOG" || { echo "FAIL: panic did not halt"; fail=1; }

@@ -9,6 +9,7 @@
  */
 #include "shell.h"
 #include "io/kbd.h"
+#include "version.h"
 #include <stdint.h>
 #include <stddef.h>
 
@@ -49,7 +50,7 @@ static void s_strcpy(char *d, const char *s) { while ((*d++ = *s++) != 0) {} }
 static void sh_banner(void)
 {
     col(C_PROMPT);
-    sh_kprintf("\nBasaltCore shell (bsh) v0.2.0\n");
+    sh_kprintf("\nBasaltCore shell (bsh) v%s\n", BASALT_VERSION);
     reset_color();
     if (sh_plugins_count() > 0) {
         sh_kprintf("%u plugin(s) installed:", (unsigned)sh_plugins_count());
@@ -85,7 +86,8 @@ static void sh_help(void)
 
 static void sh_ver(void)
 {
-    sh_kprintf("BasaltCore 0.2.0 (M2) - x86-64 kernel, Limine Boot Protocol\n");
+    sh_kprintf("BasaltCore %s (%s) - x86-64 kernel, Limine Boot Protocol\n",
+               BASALT_VERSION, BASALT_MILESTONE);
     sh_kprintf("Copyright (c) 2026 Basalt Project. C++17/C/asm, from bare metal.\n");
 }
 
