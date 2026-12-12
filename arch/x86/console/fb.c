@@ -115,8 +115,9 @@ void fb_putc(char c)
             (volatile uint32_t *)((volatile uint8_t *)fb_base +
                                   (cur_y + row) * fb_pitch);
         for (int col = 0; col < GLYPH_W; col++) {
-            if (bits & (0x80u >> col))
-                line[cur_x + col] = fg_color;
+            /* Paint the background too: a space must erase the old glyph,
+             * otherwise backspace and history redraws leave remnants. */
+            line[cur_x + col] = (bits & (0x80u >> col)) ? fg_color : 0;
         }
     }
 
