@@ -160,6 +160,7 @@ struct bspl_header {             // 共 32 字节
 | 9 | 动态 PMM 只按 Limine memmap 保留内核/module/位图；framebuffer 依赖 Limine 标记 | `kernel/mm/pmm.c` | VMM 落地后统一管理 |
 | 10 | `_config.yml` description 已更新到 M2 | `docs/_config.yml` | 保持随里程碑更新 |
 | 11 | 站点首页/文档已以 M2 为主叙事 | `docs/index.html` 等 | 随里程碑继续同步 |
+| 12 | 发行版 GCC 可能默认 x86-64-v3，生成 BMI2（`shrx`）→ QEMU 默认 CPU 报 #UD；已用 `-march=x86-64` 固定基线并加 `make check-isa` | `Makefile`、CI | 新增编译器/工具链时先跑 `make check-isa` |
 
 ## 4. 网站现状
 

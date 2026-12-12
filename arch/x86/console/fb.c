@@ -23,7 +23,8 @@ void fb_set_fg(uint32_t rgb) { fg_color = rgb & 0x00ffffffu; }
 void fb_init(void *addr, uint64_t width, uint64_t height, uint64_t pitch,
              uint16_t bpp, uint8_t memory_model)
 {
-    if (addr == 0 || bpp != 32 || memory_model != 1 /* LIMINE_FRAMEBUFFER_RGB */) {
+    if (addr == 0 || bpp != 32 || memory_model != 1 /* LIMINE_FRAMEBUFFER_RGB */ ||
+        width == 0 || height < GLYPH_H || pitch < width * 4) {
         fb_active = 0;
         return;
     }
@@ -67,6 +68,10 @@ static void fb_newline(void)
     cur_x = 0;
     cur_y += GLYPH_H;
     if (cur_y + GLYPH_H > fb_height) {
+        if (fb_height < GLYPH_H) { /* defensive: never underflow move_bytes */
+            cur_y = 0;
+            return;
+        }
         /* scroll one text row up: memmove, then clear the last row */
         uint64_t move_bytes = (fb_height - GLYPH_H) * fb_pitch;
         volatile uint8_t *base = (volatile uint8_t *)fb_base;

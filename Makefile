@@ -17,10 +17,13 @@ LIMINE := third_party/limine/limine
 FONT   := third_party/terminus/terminus_font.h
 
 WARN     := -Wall -Wextra -Wno-unused-parameter
+# Pin the ISA baseline: newer distro compilers can default to x86-64-v2/v3 and
+# emit BMI2 (e.g. shrx), which QEMU's default CPU does not implement.
+MARCH    := -march=x86-64 -mtune=generic
 KCFLAGS  := -ffreestanding -fno-builtin -fno-pic -fno-pie -fno-stack-protector \
             -fno-asynchronous-unwind-tables -fno-plt \
             -mno-red-zone -mno-mmx -mno-sse -mno-80387 -mgeneral-regs-only \
-            -mcmodel=kernel -Ithird_party/limine -Ithird_party/terminus \
+            -mcmodel=kernel $(MARCH) -Ithird_party/limine -Ithird_party/terminus \
             -Iarch/x86 -Ikernel -Ilib/kstd \
             $(WARN) -O2 -g -MMD -MP
 CFLAGS   := $(KCFLAGS) -std=gnu11
@@ -53,7 +56,7 @@ vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kern
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins
 vpath %.S   boot/x86 arch/x86/cpu
 
-.PHONY: all iso run check check-shell font site clean
+.PHONY: all iso run check check-isa check-shell font site clean
 
 all: $(KERNEL)
 
@@ -96,7 +99,7 @@ PLUGIN_SRC  := plugins/hello/hello.c
 PLUGIN_CFLAGS := -ffreestanding -fno-builtin -fPIC -fno-stack-protector \
                  -fno-asynchronous-unwind-tables -mno-red-zone \
                  -mno-mmx -mno-sse -mno-80387 -mgeneral-regs-only \
-                 -Ikernel -O2 -g -std=gnu11
+                 $(MARCH) -Ikernel -O2 -g -std=gnu11
 
 iso: $(ISO)
 
@@ -133,7 +136,15 @@ $(PLUGIN_BIN): $(PLUGIN_ELF)
 $(PLUGIN): $(PLUGIN_BIN) tools/bplugin.py
 	python3 tools/bplugin.py hello 0.2.0 $@ $(PLUGIN_BIN)
 
-# headless smoke test: pass if the M1 boot log reaches the shell banner
+# Guard against post-baseline instructions sneaking in from a distro compiler
+# default (BMI2 broke CI once: shrx -> #UD on QEMU's default CPU).
+check-isa: $(KERNEL)
+	@if objdump -d $(KERNEL) | grep -Eq '\b(shrx|shlx|sarx|bzhi|mulx|pdep|pext)\b'; then \
+	    echo "CHECK FAILED: BMI2/post-baseline instructions in $(KERNEL)"; exit 1; \
+	fi
+	@echo "CHECK PASSED: kernel targets baseline x86-64 (no BMI2)"
+
+# headless smoke test: pass if the M2 boot log reaches the shell banner
 # (25s: QEMU + SeaBIOS occasionally needs >15s on a loaded host; a real hang
 # still fails, just later). CI overrides CHECK_TIMEOUT for slow TCG runners.
 CHECK_TIMEOUT ?= 25

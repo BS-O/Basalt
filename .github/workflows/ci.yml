@@ -21,6 +21,9 @@ jobs:
       - name: build kernel
         run: make
 
+      - name: ISA baseline check (no BMI2)
+        run: make check-isa
+
       - name: build iso
         run: make iso
 

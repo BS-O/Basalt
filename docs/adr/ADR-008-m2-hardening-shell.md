@@ -10,6 +10,7 @@
   5. **颜色只作用于 framebuffer**：console 增加 `set_fg()`，串口 sink 忽略颜色，保持纯文本，确保 `make check` 的 grep 与 CI 日志不受 ESC 序列污染。
   6. **测试**：`make check` 保持无头启动断言；新增 `make check-shell`（`tools/m2-shell-test.sh`），通过 QEMU monitor sendkey 验证 Tab 补全、Up 历史、`panic` 的 #BP 转储与停机。
   7. 内核版本号升至 **0.2.0**。
+  8. **ISA 基线固定为 `x86-64`**：Ubuntu CI 上的 GCC 默认目标更高，曾把 `0x80u >> col` 编译成 BMI2 的 `shrx`，在 QEMU 默认 CPU 上触发 #UD。`Makefile` 现显式传 `-march=x86-64 -mtune=generic`，并新增 `make check-isa` 断言 ELF 中不出现 BMI2 指令。
 - 后果：
   - 现在任何异常都会留下可读转储；但键盘仍无中断，「按任意键」依然靠轮询。
   - 动态位图支持大内存，但 `<4 GiB` 之外的帧仍可能因位图/保留区处理不完善而需要 VMM 阶段的进一步验证。
