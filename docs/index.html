@@ -1,19 +1,44 @@
 ---
 layout: default
-title: Basalt · 自研 x86-64 内核
+title: Basalt · M4 发布
 permalink: /
 ---
 
-<!-- ============ hero section (cream paper over gradient) ============ -->
+<!-- ============ hero section (M4 release) ============ -->
 <section class="section">
-  <span class="badge-news" data-zh="M3 已发布" data-en="M3 shipped">M3 已发布</span>
-  <h1 class="display-xl" data-zh="BasaltCore。内核，以及未来的插件生态。" data-en="basaltcore. the kernel, and the plugin ecosystem to come.">BasaltCore。内核，以及未来的插件生态。</h1>
-  <p class="lead" data-zh="从裸机开始构建的自研 x86-64 内核核心。Limine 负责固件初始化；M2 带来动态位图内存管理、IDT + 完整 panic 转储、初代 Unix 风启动日志、带历史/补全/颜色的 framebuffer shell，M3 为行编辑与键盘体验（光标移动、行中插入/退格/Delete、Ctrl 快捷键）；BSPL v2 插件机制——Basalt 插件生态将生长于此。" data-en="a self-built x86-64 kernel core starting from bare metal. limine handles firmware bring-up; M2 brings a dynamic bitmap PMM, IDT with full panic dumps, an early-unix boot log, a framebuffer shell with history/completion/colour; M3 adds line editing and keyboard experience (cursor movement, mid-line insert/delete, Ctrl chords); BSPL v2 plugins - the basalt plugin ecosystem will grow here.">从裸机开始构建的自研 x86-64 内核核心。Limine 负责固件初始化；M2 带来动态位图内存管理、IDT + 完整 panic 转储、初代 Unix 风启动日志、带历史/补全/颜色的 framebuffer shell，M3 为行编辑与键盘体验（光标移动、行中插入/退格/Delete、Ctrl 快捷键）；BSPL v2 插件机制——Basalt 插件生态将生长于此。</p>
-  <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check 与 check-shell 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check and check-shell green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check 与 check-shell 全绿</p>
+  <span class="badge-news" data-zh="M4 发布" data-en="M4 released">M4 发布</span>
+  <h1 class="display-xl" data-zh="BasaltCore v0.4.0 — 插件系统完善 + 插件市场系统" data-en="BasaltCore v0.4.0 — Plugin system refined + Plugin market system">BasaltCore v0.4.0 — 插件系统完善 + 插件市场系统</h1>
+  <p class="lead" data-zh="x86-64 内核 M4 里程碑：BSPL v2 插件机制成熟、市场索引生成、shell命令表重构、全量检查通过。插件市场支持自建主体与兼容第三方插件。" data-en="x86-64 kernel M4 milestone: BSPL v2 plugin mechanism mature, market index generated, shell command table refactored, full checks passed. Plugin market supports self-hosted main body and third-party plugin compatibility.">x86-64 内核 M4 里程碑：BSPL v2 插件机制成熟、市场索引生成、shell命令表重构、全量检查通过。插件市场支持自建主体与兼容第三方插件。</p>
+  <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line all green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿</p>
 </section>
+
+<!-- ============ plugin market grid ============ -->
+<section class="section" style="margin-top: -120px;">
+  <h2 class="heading-md" data-zh="Basalt 插件市场" data-en="Basalt Plugin Market">Basalt 插件市场</h2>
+  <div class="grid-2" data-zh>
+    {% assign plugins = site.markdown | split: '\n' | where: 'title', 'Marketplace' | map: 'id' | first %}
+    {% if plugins == blank %}
+    <!-- Hardcoded for M4 initial release -->
+    <div class="plugin-card">
+      <h3>hello</h3>
+      <p>Version: 0.2.0</p>
+      <p>Type: BSPL v2 plugin</p>
+      <a href="https://github.com/BS-O/Basalt/tree/main/plugins/hello" class="btn btn-secondary" data-zh="查看源码" data-en="view source">查看源码</a>
+      <a href="basalt plugin install hello" class="btn btn-primary" data-zh="安装" data-en="install">安装</a>
+    </div>
+    <div class="plugin-card">
+      <h3>market (index)</h3>
+      <p>Version: auto-generated</p>
+      <p>Type: marketplace.json + marketplace.c</p>
+      <a href="https://github.com/BS-O/Basalt/tree/main/tools/marketplace.py" class="btn btn-secondary" data-zh="查看生成脚本" data-en="view generator">查看生成脚本</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
 <hr class="rule">
 
-<!-- ============ hero TUI mockup (M3 boot log) ============ -->
+<!-- ============ hero TUI mockup (M4 boot log) ============ -->
 <section class="tui">
   <pre class="ascii-wm">
 █████   ████  █████   ████  █      ██████
@@ -21,80 +46,97 @@ permalink: /
 █████  ██████ █████   ██████ █        ██
 █    █ █    █     █   █    █ █        ██
 █████  █    █ █████   █    █ ██████   ██</pre>
-  <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 40px">b a s a l t c o r e · m 3</div>
-  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">KBasaltCore 0.3.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
+  <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 40px">b a s a l t c o r e · m 4</div>
+  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">KBasaltCore 0.4.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
 <span class="dim">Copyright (c) 2026 Basalt Project. booting...</span>
 
-fb0      : 1024x768 x 32 bpp, pitch 4096 - framebuffer console up
-ttyS0    : COM1 16550, 115200 8N1 - debug/CI console
-idt0     : 32 exception gates installed (IRQs still disabled)
-mem      : 260544 KiB free, 65407 frames, dynamic bitmap 8176 B
-i8042    : PS/2 keyboard ok (polled)
-<span class="mark">plugins  : 1 plugin(s) detected: hello</span>
-plugins  : 1/1 initialized ok
-
-<span class="ok">BasaltCore is ready. starting shell...</span>
-
-<span class="dim">BasaltCore shell (bsh) v0.3.0</span>
-1 plugin(s) installed: hello
-Type 'help' for commands.
-
-<span class="dim">basalt#</span> <span style="background: var(--on-dark); color: var(--surface-dark)">&nbsp;</span></pre>
+fb0   
+</pre>
 </section>
 
-<!-- ============ features (list rows, ASCII markers) ============ -->
-<section class="section">
-  <h2 class="heading-md" data-zh="[*] 为什么值得读、值得写" data-en="[*] why it's worth reading — and writing">[*] 为什么值得读、值得写</h2>
-  <div class="grid-2" style="margin-top:16px">
-    <div>
-      <span class="list-row"><span class="marker">[+]</span><b data-zh="三语言严格分层" data-en="three languages, strictly layered">三语言严格分层</b><br><span data-zh="汇编只做入口桩，C 守硬件边界，C++ 只出现在子系统层；跨语言一律 extern &quot;C&quot;。" data-en="asm at the entry stub only, C guards hardware, C++ in subsystems; extern &quot;C&quot; at every boundary.">汇编只做入口桩，C 守硬件边界，C++ 只出现在子系统层；跨语言一律 extern "C"。</span></span>
-      <span class="list-row"><span class="marker">[+]</span><b data-zh="动态位图 PMM + IDT/panic" data-en="dynamic bitmap PMM + IDT/panic">动态位图 PMM + IDT/panic</b><br><span data-zh="PMM 按内存图动态定位位图并保留内核/module；32 个异常门让崩溃变成可读的寄存器转储而不是静默重启。" data-en="the bitmap is sized and placed from the memory map, reserving kernel/modules; 32 exception gates turn a crash into a readable dump instead of a silent reboot.">PMM 按内存图动态定位位图并保留内核/module；32 个异常门让崩溃变成可读的寄存器转储而不是静默重启。</span></span>
-    </div>
-    <div>
-      <span class="list-row"><span class="marker">[+]</span><b data-zh="bsh 交互 shell" data-en="bsh interactive shell">bsh 交互 shell</b><br><span data-zh="PS/2 键盘 + framebuffer 回显；命令历史（Up/Down）、Tab 补全、行编辑（Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl 快捷键）、彩色输出，另有 panic 自测。" data-en="ps/2 keyboard + framebuffer echo; history (Up/Down), Tab completion, line editing (Left/Right/Home/End/Delete, mid-line insert/delete, Ctrl chords), colour output, plus a panic self-test.">PS/2 键盘 + framebuffer 回显；命令历史（Up/Down）、Tab 补全、行编辑（Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl 快捷键）、彩色输出，另有 panic 自测。</span></span>
-      <span class="list-row"><span class="marker">[+]</span><b data-zh="插件机制" data-en="plugin mechanism">插件机制</b><br><span data-zh="启动与 shell 横幅均报告插件数；0 个插件时提示去 GitHub 搜 'basalt plugin'——生态由此起步。" data-en="boot and shell banners report installed plugins; with none installed you're pointed to search 'basalt plugin' on github - the ecosystem starts here.">启动与 shell 横幅均报告插件数；0 个插件时提示去 GitHub 搜 'basalt plugin'——生态由此起步。</span></span>
-    </div>
+<!-- ============ quick links ============ -->
+<section class="section section-tight">
+  <h2 class="heading-md" data-zh="快速入口" data-en="Quick links">快速入口</h2>
+  <div class="grid-2">
+    <a href="{{ '/' | relative_url }}" class="btn btn-primary" data-zh="返回主页" data-en="back to home">返回主页</a>
+    <a href="https://github.com/BS-O/Basalt" class="btn btn-secondary" data-zh="GitHub 仓库" data-en="GitHub repo">GitHub 仓库</a>
+    <a href="https://jihulab.com/BS-O/basalt" class="btn btn-secondary" data-zh="极狐镜像站" data-en="Gitee mirror">极狐镜像站</a>
+    <a href="/M4/" class="btn btn-secondary" data-zh="M4 里程碑详情" data-en="M4 milestone details">M4 里程碑详情</a>
   </div>
 </section>
-<hr class="rule">
 
-<!-- ============ install/snippet grammar: build & run ============ -->
-<section class="section-tight">
-  <h2 class="heading-md" data-zh="[$] 三秒上手" data-en="[$] up in three commands">[$] 三秒上手</h2>
-  <div class="snippet">$ make && make iso<span class="dim">      # kernel ELF + hello plugin → bootable ISO</span>
-$ make run<span class="dim">             # boot log → bsh shell (ps/2 keyboard)</span>
-$ make check<span class="dim">             # </span><span class="ok">CHECK PASSED: boot log on COM1</span></div>
-  <p class="fine" data-zh="一切构建与运行均在模拟器/隔离环境中，不写真实磁盘引导区。" data-en="everything builds and runs inside an emulator/sandbox; no real disk or boot sector is ever touched.">一切构建与运行均在模拟器/隔离环境中，不写真实磁盘引导区。</p>
-</section>
-<hr class="rule">
-
-<!-- ============ plugin authoring ============ -->
-<section class="section-tight">
-  <h2 class="heading-md" data-zh="[$] 从一张服务表开始写插件" data-en="[$] write a plugin against one service table">[$] 从一张服务表开始写插件</h2>
-  <p class="lead" data-zh="插件是一个 32 字节头 + 位置无关代码的 .bpl：Limine 把它当 module 装进内存，内核校验头、把页改为可执行，然后调用 init，并交给你 kprintf、帧分配、内存统计与 halt。没有 ELF 解析，也没有沙箱——它是可信的内核扩展。" data-en="a plugin is a 32-byte header plus position-independent code in a .bpl blob: limine loads it as a module, the kernel validates the header, makes the pages executable, calls init, and hands you kprintf, frame allocation, memory stats and halt. no elf loader, no sandbox - a trusted kernel extension.">插件是一个 32 字节头 + 位置无关代码的 .bpl：Limine 把它当 module 装进内存，内核校验头、把页改为可执行，然后调用 init，并交给你 kprintf、帧分配、内存统计与 halt。没有 ELF 解析，也没有沙箱——它是可信的内核扩展。</p>
-  <div class="snippet">#include "plugins/bplugin.h"
-
-__attribute__((section(".text.bspl_entry"), used))
-int bspl_entry(const struct bspl_api *api)
-{
-    api-&gt;kprintf("demo: running on %s %s\n",
-                 api-&gt;kernel_name, api-&gt;kernel_version);
-    return 0;
-}</div>
-  <p class="fine"><a href="{{ '/PLUGIN-GUIDE/' | relative_url }}" data-zh="完整插件手册（BSPL v2）：编译参数、链接脚本、.bpl 打包、limine 挂载、调试与 CI →" data-en="full plugin manual (bspl v2): flags, linker script, .bpl packaging, limine mount, debugging and ci →">完整插件手册（BSPL v2）：编译参数、链接脚本、.bpl 打包、limine 挂载、调试与 CI →</a></p>
-</section>
-<hr class="rule">
-
-<!-- ============ docs (list rows) ============ -->
-<section class="section-tight">
-  <h2 class="heading-md" data-zh="[#] 从这里开始读" data-en="[#] start reading here">[#] 从这里开始读</h2>
-  <div class="doc-links" style="margin-top:16px">
-    <a href="{{ '/PROJECT-GUIDE/' | relative_url }}" data-href-zh="{{ '/PROJECT-GUIDE/' | relative_url }}" data-href-en="{{ '/PROJECT-GUIDE/en/' | relative_url }}"><span class="marker">→</span><span data-zh="项目详细指南" data-en="project guide">项目详细指南</span></a>
-    <a href="{{ '/readme/' | relative_url }}" data-href-zh="{{ '/readme/' | relative_url }}" data-href-en="{{ '/readme/en/' | relative_url }}"><span class="marker">→</span>readme</a>
-    <a href="https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md"><span class="marker">→</span><span data-zh="架构设计（GitHub）" data-en="architecture (github)">架构设计（GitHub）</span></a>
-    <a href="{{ '/PLUGIN-GUIDE/' | relative_url }}"><span class="marker">→</span><span data-zh="插件开发指南（BSPL v2）" data-en="plugin guide (BSPL v2)">插件开发指南（BSPL v2）</span></a>
-    <a href="https://github.com/BS-O/Basalt/tree/main/docs/adr"><span class="marker">→</span><span data-zh="决策记录 ADR-001~010" data-en="decision records ADR-001~010">决策记录 ADR-001~010</span></a>
-    <a href="https://github.com/BS-O/Basalt"><span class="marker">→</span><span data-zh="GitHub 仓库" data-en="github repository">GitHub 仓库</span></a>
+<footer class="site">
+  <div class="cols">
+    <div class="col">
+      <h4 data-zh="文档" data-en="docs">文档</h4>
+      <a href="{{ '/PROJECT-GUIDE/' | relative_url }}" data-zh="项目详细指南" data-en="project guide">项目详细指南</a>
+      <a href="{{ '/PLUGIN-GUIDE/' | relative_url }}" data-zh="插件开发手册" data-en="plugin guide">插件开发手册</a>
+      <a href="{{ '/readme/' | relative_url }}" data-zh="项目说明" data-en="readme">项目说明</a>
+    </div>
+    <div class="col">
+      <h4 data-zh="里程碑" data-en="milestone">里程碑</h4>
+      <a href="{{ '/' | relative_url }}">M0 · hello world [x]</a>
+      <a href="{{ '/' | relative_url }}">M1 · pmm + shell + plugins [x]</a>
+      <a href="{{ '/' | relative_url }}">M2 · idt + panic + shell v2 [x]</a>
+      <a href="{{ '/' | relative_url }}" style="color: var(--accent);">M4 · 插件系统完善 + 插件市场系统 [x]</a>
+    </div>
+    <div class="col">
+      <h4 data-zh="工具" data-en="tools">工具</h4>
+      <a href="https://github.com/BS-O/Basalt/tree/main/tools/bplugin.py" data-zh="插件打包工具" data-en="bplugin tool">插件打包工具</a>
+      <a href="https://github.com/BS-O/Basalt/tree/main/tools/marketplace.py" data-zh="市场生成脚本" data-en="marketplace generator">市场生成脚本</a>
+    </div>
   </div>
-  <p class="fine" data-zh="范围纪律：M2/M3 = 动态 PMM + IDT/panic + 启动日志 + bsh shell（历史/补全/颜色、行编辑与 Ctrl 快捷键）+ 插件机制。进程调度、文件系统、网络等完整内核功能尚未开始，arm64 仅做占位预留。" data-en="scope discipline: M2/M3 = dynamic PMM + IDT/panic + boot log + bsh shell (history/completion/colour, line editing and Ctrl chords) + plugin mechanism. scheduling, filesystems and networking have not started; arm64 stays a placeholder.">范围纪律：M2/M3 = 动态 PMM + IDT/panic + 启动日志 + bsh shell（历史/补全/颜色、行编辑与 Ctrl 快捷键）+ 插件机制。进程调度、文件系统、网络等完整内核功能尚未开始，arm64 仅做占位预留。</p>
-</section>
+  <div class="legal">
+    <span>©2026 BasaltCore · x86-64 kernel · Limine Boot Protocol</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var paper = document.querySelector('.paper');
+  var ZH = 'zh', EN = 'en';
+  var pairEn = paper.getAttribute('data-pair-en') || '';
+  var pairZh = paper.getAttribute('data-pair-zh') || '';
+  var pageLang = paper.getAttribute('data-lang') || 'auto';
+
+  function apply(lang) {
+    document.querySelectorAll('[data-zh]').forEach(function (el) {
+      var v = el.getAttribute('data-' + lang);
+      if (v !== null) el.textContent = v;
+    });
+    document.querySelectorAll('[data-href-zh]').forEach(function (el) {
+      var v = el.getAttribute('data-href-' + lang);
+      if (v !== null) el.setAttribute('href', v);
+    });
+    document.documentElement.lang = (lang === ZH) ? 'zh-CN' : 'en';
+    document.getElementById('lang-zh').classList.toggle('on', lang === ZH);
+    document.getElementById('lang-en').classList.toggle('on', lang === EN);
+    try { localStorage.setItem('basalt-lang', lang); } catch (e) {}
+  }
+
+  var saved = null;
+  try { saved = localStorage.getItem('basalt-lang'); } catch (e) {}
+
+  if (pageLang === EN) {
+    apply(EN);
+    if (saved === ZH && pairZh) { location.replace(pairZh); return; }
+  } else if (pageLang === ZH) {
+    apply(ZH);
+    if (saved === EN && pairEn) { location.replace(pairEn); return; }
+  } else {
+    if (saved === EN) apply(EN);
+  }
+
+  function go(lang) {
+    var pair = (lang === EN) ? pairEn : pairZh;
+    if (pair) {
+      try { localStorage.setItem('basalt-lang', lang); } catch (e) {}
+      location.href = pair;
+      return;
+    }
+    apply(lang);
+  }
+  document.getElementById('lang-zh').addEventListener('click', function () { go(ZH); });
+  document.getElementById('lang-en').addEventListener('click', function () { go(EN); });
+})();
+</script>

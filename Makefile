@@ -50,6 +50,7 @@ OBJS := \
 	$(BUILD)/plugins_bridge.o \
 	$(BUILD)/shell.o \
 	$(BUILD)/shell_cxx.o \
+	$(BUILD)/marketplace.o \
 	$(BUILD)/kmain.o
 
 vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell kernel/panic lib/kstd
@@ -103,7 +104,7 @@ PLUGIN_CFLAGS := -ffreestanding -fno-builtin -fPIC -fno-stack-protector \
 
 iso: $(ISO)
 
-$(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN)
+$(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN) $(BUILD)/marketplace.o | $(BUILD)/plugins
 	rm -rf $(ISOROOT)
 	mkdir -p $(ISOROOT)/boot/limine $(ISOROOT)/boot/plugins
 	cp $(KERNEL) $(ISOROOT)/boot/basalt.elf
@@ -118,6 +119,9 @@ $(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN)
 	    $(ISOROOT) -o $@
 	$(LIMINE) bios-install $@
 	@echo "== iso: $@ =="
+
+$(BUILD)/plugins:
+	mkdir -p $@
 
 run: $(ISO)
 	$(QEMU) -M pc -m 256M -cdrom $(ISO) -no-reboot -no-shutdown
@@ -135,6 +139,21 @@ $(PLUGIN_BIN): $(PLUGIN_ELF)
 
 $(PLUGIN): $(PLUGIN_BIN) tools/bplugin.py
 	python3 tools/bplugin.py hello 0.2.0 $@ $(PLUGIN_BIN)
+
+# marketplace: scan build/plugins/*.bpl and generate C arrays + JSON index
+# Depends on $(PLUGIN) so it runs after the example plugin is built
+$(BUILD)/marketplace.json $(BUILD)/marketplace.c: tools/marketplace.py $(PLUGIN) | $(BUILD)
+	BASALT_BUILD_DIR=$(BUILD) python3 tools/marketplace.py
+
+# ensure the example plugin is available under build/plugins/ for scanning
+$(BUILD)/plugins/hello.bpl: $(PLUGIN) | $(BUILD)/plugins
+	cp $< $@
+
+$(BUILD)/plugins:
+	mkdir -p $@
+
+marketplace.o: $(BUILD)/marketplace.c | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 # Guard against post-baseline instructions sneaking in from a distro compiler
 # default (BMI2 broke CI once: shrx -> #UD on QEMU's default CPU). Plugins run
