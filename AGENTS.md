@@ -6,8 +6,10 @@
 ## 这是什么
 
 **BasaltCore** —— 自研 x86-64 内核（教学/研究），Limine 引导，C++17 子集 + C + GNU as。
-当前里程碑 **M5**（v0.5.0）：动态位图 PMM、IDT + panic 转储、bsh shell v3（历史/Tab/颜色/行编辑/Ctrl 快捷键）、**TUI 模式（tui/exit）**、BSPL v2 插件机制、插件市场索引（`market` 命令）、**双镜像产出（iso/img）**。
+当前里程碑 **M5.1**（v0.5.1）：动态位图 PMM、IDT + panic 转储、bsh shell v3（历史/Tab/颜色/行编辑/Ctrl 快捷键）、**真·全屏 TUI**（`tui` 命令：影子缓冲增量重绘、状态栏 + 内存/插件双面板、Esc/F10 退出）、BSPL v2 插件机制、插件市场索引（`market`）、**双镜像产出（iso/img）**。
 它是未来 **basalt 插件生态** 的内核核心。
+
+> ⚠️ 历史提示：M5 的 `tui` 只是提示符换成 `tui# `，**不是文本界面**；M5.1 才把它做成真的 TUI（`kernel/tui/`）。读旧报告时注意这个区别。
 
 ## 30 秒上手（一切在 WSL Debian 里）
 
@@ -27,7 +29,7 @@ wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make img'                  # �
 | `make check-isa` | 无 BMI2 等超基线指令 | `baseline x86-64 (no BMI2)` |
 | `make check-shell` | Tab 补全、历史、panic 转储 | `M2 SHELL TEST PASSED` |
 | `make check-line` | 行编辑、Ctrl 快捷键 | `M3 SHELL TEST PASSED` |
-| `make check-tui` | tui/exit 提示符切换 | `M5 TUI TEST PASSED` |
+| `make check-tui` | 全屏 TUI：面板、状态栏、干净退出 | `M5.1 TUI TEST PASSED` |
 | `bash tools/check-all.sh` | **以上全部** | `ALL CHECKS PASSED` |
 
 ## 十大坑（先读这个，能省你半天）
