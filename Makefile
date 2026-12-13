@@ -57,7 +57,7 @@ vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kern
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins
 vpath %.S   boot/x86 arch/x86/cpu
 
-.PHONY: all iso run check check-isa check-shell check-line font site clean
+.PHONY: all iso run check check-isa check-shell check-line check-tui font site clean
 
 all: $(KERNEL)
 
@@ -117,8 +117,15 @@ $(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN) $(BUILD)/marketplace.o | $(BUI
 	    -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin \
 	    -efi-boot-part --efi-boot-image --protective-msdos-label \
 	    $(ISOROOT) -o $@
-	$(LIMINE) bios-install $@
 	@echo "== iso: $@ =="
+
+# Disk image version: limine bios-install on a copy of the ISO
+$(BUILD)/basalt.img: $(ISO)
+	cp $(ISO) $@
+	$(LIMINE) bios-install $@
+	@echo "== img: $@ =="
+
+img: $(BUILD)/basalt.img
 
 $(BUILD)/plugins:
 	mkdir -p $@
@@ -148,9 +155,6 @@ $(BUILD)/marketplace.json $(BUILD)/marketplace.c: tools/marketplace.py $(PLUGIN)
 # ensure the example plugin is available under build/plugins/ for scanning
 $(BUILD)/plugins/hello.bpl: $(PLUGIN) | $(BUILD)/plugins
 	cp $< $@
-
-$(BUILD)/plugins:
-	mkdir -p $@
 
 marketplace.o: $(BUILD)/marketplace.c | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -188,6 +192,10 @@ check-shell: $(ISO)
 # M3 line editor: arrows/Home/End/Delete, Ctrl chords, history and panic.
 check-line: $(ISO)
 	@bash tools/m3-shell-test.sh
+
+# M5 TUI mode: tui/exit prompt switching, commands preserved inside it.
+check-tui: $(ISO)
+	@bash tools/m5-tui-test.sh
 
 clean:
 	rm -rf $(BUILD) $(FONT)

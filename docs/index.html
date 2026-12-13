@@ -1,14 +1,14 @@
 ---
 layout: default
-title: Basalt · M4 发布
+title: Basalt · M5 发布
 permalink: /
 ---
 
-<!-- ============ hero section (M4 release) ============ -->
+<!-- ============ hero section (M5 release) ============ -->
 <section class="section">
-  <span class="badge-news" data-zh="M4 发布" data-en="M4 released">M4 发布</span>
-  <h1 class="display-xl" data-zh="BasaltCore v0.4.0 — 插件系统完善 + 插件市场系统" data-en="BasaltCore v0.4.0 — Plugin system refined + Plugin market system">BasaltCore v0.4.0 — 插件系统完善 + 插件市场系统</h1>
-  <p class="lead" data-zh="x86-64 内核 M4 里程碑：BSPL v2 插件机制成熟、市场索引生成、shell命令表重构、全量检查通过。插件市场支持自建主体与兼容第三方插件。" data-en="x86-64 kernel M4 milestone: BSPL v2 plugin mechanism mature, market index generated, shell command table refactored, full checks passed. Plugin market supports self-hosted main body and third-party plugin compatibility.">x86-64 内核 M4 里程碑：BSPL v2 插件机制成熟、市场索引生成、shell命令表重构、全量检查通过。插件市场支持自建主体与兼容第三方插件。</p>
+  <span class="badge-news" data-zh="M5 发布" data-en="M5 released">M5 发布</span>
+  <h1 class="display-xl" data-zh="BasaltCore v0.5.0 — 安装环节与磁盘镜像" data-en="BasaltCore v0.5.0 — install flow and disk image">BasaltCore v0.5.0 — 安装环节与磁盘镜像</h1>
+  <p class="lead" data-zh="x86-64 内核 M5 里程碑：TUI 模式（tui/exit）、安装环节完善、产出磁盘版本镜像（basalt.img）；全部检查通过。" data-en="x86-64 kernel M5 milestone: TUI mode (tui/exit), install flow refined, disk image (basalt.img) produced; all checks passed.">x86-64 内核 M5 里程碑：TUI 模式（tui/exit）、安装环节完善、产出磁盘版本镜像（basalt.img）；全部检查通过。</p>
   <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line all green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿</p>
 </section>
 
@@ -18,7 +18,7 @@ permalink: /
   <div class="grid-2" data-zh>
     {% assign plugins = site.markdown | split: '\n' | where: 'title', 'Marketplace' | map: 'id' | first %}
     {% if plugins == blank %}
-    <!-- Hardcoded for M4 initial release -->
+    <!-- Hardcoded for M5 release -->
     <div class="plugin-card">
       <h3>hello</h3>
       <p>Version: 0.2.0</p>
@@ -38,7 +38,7 @@ permalink: /
 
 <hr class="rule">
 
-<!-- ============ hero TUI mockup (M4 boot log) ============ -->
+<!-- ============ hero TUI mockup (M5 boot log) ============ -->
 <section class="tui">
   <pre class="ascii-wm">
 █████   ████  █████   ████  █      ██████
@@ -47,7 +47,7 @@ permalink: /
 █    █ █    █     █   █    █ █        ██
 █████  █    █ █████   █    █ ██████   ██</pre>
   <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 40px">b a s a l t c o r e · m 4</div>
-  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">KBasaltCore 0.4.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
+  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">KBasaltCore 0.5.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
 <span class="dim">Copyright (c) 2026 Basalt Project. booting...</span>
 
 fb0   
@@ -61,7 +61,7 @@ fb0
     <a href="{{ '/' | relative_url }}" class="btn btn-primary" data-zh="返回主页" data-en="back to home">返回主页</a>
     <a href="https://github.com/BS-O/Basalt" class="btn btn-secondary" data-zh="GitHub 仓库" data-en="GitHub repo">GitHub 仓库</a>
     <a href="https://jihulab.com/BS-O/basalt" class="btn btn-secondary" data-zh="极狐镜像站" data-en="Gitee mirror">极狐镜像站</a>
-    <a href="/M4/" class="btn btn-secondary" data-zh="M4 里程碑详情" data-en="M4 milestone details">M4 里程碑详情</a>
+    <a href="/M5/" class="btn btn-secondary" data-zh="M5 里程碑详情" data-en="M5 milestone details">M5 里程碑详情</a>
   </div>
 </section>
 
@@ -78,7 +78,7 @@ fb0
       <a href="{{ '/' | relative_url }}">M0 · hello world [x]</a>
       <a href="{{ '/' | relative_url }}">M1 · pmm + shell + plugins [x]</a>
       <a href="{{ '/' | relative_url }}">M2 · idt + panic + shell v2 [x]</a>
-      <a href="{{ '/' | relative_url }}" style="color: var(--accent);">M4 · 插件系统完善 + 插件市场系统 [x]</a>
+      <a href="{{ '/' | relative_url }}" style="color: var(--accent);">M5 · 安装环节与磁盘镜像 [x]</a>
     </div>
     <div class="col">
       <h4 data-zh="工具" data-en="tools">工具</h4>
