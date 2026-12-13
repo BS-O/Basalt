@@ -6,24 +6,36 @@
 ## 这是什么
 
 **BasaltCore** —— 自研 x86-64 内核（教学/研究），Limine 引导，C++17 子集 + C + GNU as。
-当前里程碑 **M3**（v0.3.0）：动态位图 PMM、IDT + 完整 panic 转储、初代 Unix 风启动日志、PS/2 键盘 + framebuffer shell（历史/Tab/颜色、行编辑与 Ctrl 快捷键）、BSPL v2 插件机制；含 v0.2.1 framebuffer 背景擦除修复。
+当前里程碑 **M5**（v0.5.0）：动态位图 PMM、IDT + panic 转储、bsh shell v3（历史/Tab/颜色/行编辑/Ctrl 快捷键）、**TUI 模式（tui/exit）**、BSPL v2 插件机制、插件市场索引（`market` 命令）、**双镜像产出（iso/img）**。
 它是未来 **basalt 插件生态** 的内核核心。
 
 ## 30 秒上手（一切在 WSL Debian 里）
 
 ```bash
 wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make && make iso && make check'
-# 通过标志：CHECK PASSED: M2 boot log on COM1
-wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make check-shell'   # Tab/历史/panic 交互测试
-wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'   # QEMU 窗口，键盘直接敲 bsh
+# 通过标志：CHECK PASSED: boot log on COM1
+wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && bash tools/check-all.sh'   # 全量回归（5 项）
+wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make run'                  # QEMU 窗口，键盘敲 bsh
+wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make img'                  # 磁盘镜像 build/basalt.img
 ```
+
+## 检查矩阵
+
+| 目标 | 覆盖 | 通过标志 |
+|---|---|---|
+| `make check` | 启动日志到 shell 横幅 | `CHECK PASSED: boot log on COM1` |
+| `make check-isa` | 无 BMI2 等超基线指令 | `baseline x86-64 (no BMI2)` |
+| `make check-shell` | Tab 补全、历史、panic 转储 | `M2 SHELL TEST PASSED` |
+| `make check-line` | 行编辑、Ctrl 快捷键 | `M3 SHELL TEST PASSED` |
+| `make check-tui` | tui/exit 提示符切换 | `M5 TUI TEST PASSED` |
+| `bash tools/check-all.sh` | **以上全部** | `ALL CHECKS PASSED` |
 
 ## 十大坑（先读这个，能省你半天）
 
 1. WSL 必须指定发行版：`wsl.exe -d Debian`（默认是 docker-desktop，无 bash）；
 2. 复杂命令写成 `tools/*.sh` 脚本执行——PowerShell 双引号会先吞 `$()`，WSL 的 `/tmp` 会跨调用清空；
 3. Windows PowerShell 5.1 把无 BOM 的 .ps1 按 ANSI 读——脚本里的中文正则会静默失效，正则只用 ASCII；
-4. github.com 从 Windows 直连常被重置：`git -c http.proxy=socks5h://127.0.0.1:1080 push origin main`；jihulab.com 直连；
+4. github.com 现在**可直连**（2026-12 起本地 SOCKS5 1080 代理已停用，`git -c http.proxy= push` 或直接 `git push` 即可）；jihulab.com 直连；若直连失败再试 `socks5h://127.0.0.1:1080`；
 5. 内核必须高半区链接（`0xffffffff80000000`）+ `-mcmodel=kernel`；Limine 禁止不同权限段共享 4K 页；ISO 必须带 `limine-bios.sys`；
 6. BSPL 插件头里的 name/version 是**模块内偏移**不是绝对地址（解引用前 `base + off`）；
 7. IDT 已装但 **IRQ 仍关闭**——键盘继续 `pause` 轮询；异常会 panic 转储，不再静默三重故障；
