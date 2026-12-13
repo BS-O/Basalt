@@ -6,9 +6,9 @@ permalink: /
 
 <!-- ============ hero section (M5 release) ============ -->
 <section class="section">
-  <span class="badge-news" data-zh="M5 发布" data-en="M5 released">M5 发布</span>
-  <h1 class="display-xl" data-zh="BasaltCore v0.5.0 — 安装环节与磁盘镜像" data-en="BasaltCore v0.5.0 — install flow and disk image">BasaltCore v0.5.0 — 安装环节与磁盘镜像</h1>
-  <p class="lead" data-zh="x86-64 内核 M5 里程碑：TUI 模式（tui/exit）、安装环节完善、产出磁盘版本镜像（basalt.img）；全部检查通过。" data-en="x86-64 kernel M5 milestone: TUI mode (tui/exit), install flow refined, disk image (basalt.img) produced; all checks passed.">x86-64 内核 M5 里程碑：TUI 模式（tui/exit）、安装环节完善、产出磁盘版本镜像（basalt.img）；全部检查通过。</p>
+  <span class="badge-news" data-zh="M5.1 发布" data-en="M5.1 released">M5.1 发布</span>
+  <h1 class="display-xl" data-zh="BasaltCore v0.5.1 — 真全屏 TUI" data-en="BasaltCore v0.5.1 — a real full-screen TUI">BasaltCore v0.5.1 — 真全屏 TUI</h1>
+  <p class="lead" data-zh="x86-64 内核 M5.1 里程碑：全屏文本界面（状态栏 + 内存/插件双面板 + 影子缓冲增量重绘 + 非阻塞事件循环）、双镜像产出（iso/img）；全部检查通过。" data-en="x86-64 kernel M5.1: a full-screen text UI (status bar, memory and plugin panels, shadow-buffer incremental redraw, non-blocking event loop) plus dual image targets (iso/img); all checks green.">x86-64 内核 M5.1 里程碑：全屏文本界面（状态栏 + 内存/插件双面板 + 影子缓冲增量重绘 + 非阻塞事件循环）、双镜像产出（iso/img）；全部检查通过。</p>
   <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line all green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿</p>
 </section>
 
@@ -38,7 +38,7 @@ permalink: /
 
 <hr class="rule">
 
-<!-- ============ hero TUI mockup (M5 boot log) ============ -->
+<!-- ============ hero: real TUI screenshot (M5.1) ============ -->
 <section class="tui">
   <pre class="ascii-wm">
 █████   ████  █████   ████  █      ██████
@@ -46,12 +46,13 @@ permalink: /
 █████  ██████ █████   ██████ █        ██
 █    █ █    █     █   █    █ █        ██
 █████  █    █ █████   █    █ ██████   ██</pre>
-  <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 40px">b a s a l t c o r e · m 4</div>
-  <pre style="font: 400 14px/1.7 var(--mono); color: var(--on-dark); text-align: left; max-width: 760px; margin: 0 auto; overflow-x: auto;"><span class="dim">KBasaltCore 0.5.0 (x86-64) - Limine Boot Protocol, base revision 3</span>
-<span class="dim">Copyright (c) 2026 Basalt Project. booting...</span>
-
-fb0   
-</pre>
+  <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 32px">b a s a l t c o r e · m 5 . 1</div>
+  <img src="{{ 'assets/tui-m51.png' | relative_url }}"
+       alt="BasaltCore M5.1 full-screen TUI: status bar, memory panel, plugin panel"
+       style="display:block; max-width:820px; width:100%; margin:0 auto; border:1px solid var(--hairline); border-radius:6px;">
+  <p style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 20px 0 0"
+     data-zh="QEMU 实拍：状态栏 + 内存面板（实时帧统计）+ 插件面板；影子缓冲增量重绘，Esc/F10 返回 bsh"
+     data-en="Captured in QEMU: status bar + memory panel (live frame stats) + plugin panel; shadow-buffer incremental redraw, Esc/F10 returns to bsh">QEMU 实拍：状态栏 + 内存面板（实时帧统计）+ 插件面板；影子缓冲增量重绘，Esc/F10 返回 bsh</p>
 </section>
 
 <!-- ============ quick links ============ -->

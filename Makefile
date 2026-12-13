@@ -50,11 +50,13 @@ OBJS := \
 	$(BUILD)/plugins_bridge.o \
 	$(BUILD)/shell.o \
 	$(BUILD)/shell_cxx.o \
+	$(BUILD)/tui.o \
+	$(BUILD)/tui_cxx.o \
 	$(BUILD)/marketplace.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell kernel/panic lib/kstd
-vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic lib/kstd
+vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins kernel/tui
 vpath %.S   boot/x86 arch/x86/cpu
 
 .PHONY: all iso run check check-isa check-shell check-line check-tui font site clean
@@ -193,9 +195,9 @@ check-shell: $(ISO)
 check-line: $(ISO)
 	@bash tools/m3-shell-test.sh
 
-# M5 TUI mode: tui/exit prompt switching, commands preserved inside it.
+# M5.1 full-screen TUI: panels, status bar, live data, clean exit.
 check-tui: $(ISO)
-	@bash tools/m5-tui-test.sh
+	@bash tools/m51-tui-test.sh
 
 clean:
 	rm -rf $(BUILD) $(FONT)

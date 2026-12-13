@@ -14,6 +14,7 @@ extern "C" {
 #define KBD_KEY_HOME  0x104
 #define KBD_KEY_END   0x105
 #define KBD_KEY_DEL   0x106
+#define KBD_KEY_F10   0x10a
 
 /* Initialize the PS/2 controller (flush, enable port 1). */
 void kbd_init(void);
@@ -21,6 +22,10 @@ void kbd_init(void);
 /* Block until a key is available. Returns an ASCII code, or one of the
  * KBD_KEY_* values. Enter=10, Backspace=8, Tab=9. */
 int kbd_getchar(void);
+
+/* Non-blocking: return the next key, or 0 when no key is pending.
+ * Used by the TUI event loop, which must keep redrawing while idle. */
+int kbd_poll(void);
 
 #ifdef __cplusplus
 }

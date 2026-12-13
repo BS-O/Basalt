@@ -63,55 +63,83 @@ static int ctrl_code(char c)
     return 0;
 }
 
+/*
+ * Process one scancode. Returns the key to report, 0 when this scancode only
+ * updated modifier state, or KBD_POLL_EMPTY semantics are handled by the
+ * caller (this helper never blocks). Returns -1 when the scancode produced no
+ * key but the loop should keep draining.
+ */
+#define SCAN_AGAIN (-1)
+
+static int scan_one(void)
+{
+    if (!(inb(KBD_STATUS) & 1))
+        return SCAN_AGAIN;
+
+    uint8_t sc = inb(KBD_DATA);
+
+    if (sc == 0xe0) { e0_prefix = 1; return SCAN_AGAIN; }
+
+    if (sc & 0x80) {
+        uint8_t brk = sc & 0x7f;
+        if (brk == 0x1d) ctrl_down = 0;
+        if (brk == 0x2a || brk == 0x36) shift_down = 0;
+        e0_prefix = 0;
+        return SCAN_AGAIN;
+    }
+
+    if (e0_prefix) {
+        e0_prefix = 0;
+        switch (sc) {
+        case 0x1d: ctrl_down = 1; return SCAN_AGAIN; /* right Ctrl */
+        case 0x48: return KBD_KEY_UP;
+        case 0x50: return KBD_KEY_DOWN;
+        case 0x4b: return KBD_KEY_LEFT;
+        case 0x4d: return KBD_KEY_RIGHT;
+        case 0x47: return KBD_KEY_HOME;
+        case 0x4f: return KBD_KEY_END;
+        case 0x53: return KBD_KEY_DEL;
+        case 0x1c: return '\n'; /* keypad Enter */
+        case 0x35: return '/';
+        default: return SCAN_AGAIN;        /* keypad/nav keys we ignore */
+        }
+    }
+
+    if (sc == 0x1d) { ctrl_down = 1; return SCAN_AGAIN; }
+    if (sc == 0x2a || sc == 0x36) { shift_down = 1; return SCAN_AGAIN; }
+    if (sc == 0x3a) { caps_lock = !caps_lock; return SCAN_AGAIN; }
+    if (sc == 0x44) return KBD_KEY_F10; /* F10: leave the TUI */
+
+    if (sc >= 128) return SCAN_AGAIN;
+    char c = translate(sc);
+    if (ctrl_down) {
+        if (sc == 0x1c) return '\n'; /* Ctrl+Enter */
+        if (sc == 0x1a) return 27;   /* Ctrl+[ = Esc */
+        int code = ctrl_code(c);
+        if (code != 0) return code;
+        return SCAN_AGAIN;            /* other Ctrl chords: ignore */
+    }
+    if (c != 0) return c;
+    return SCAN_AGAIN;
+}
+
+int kbd_poll(void)
+{
+    for (;;) {
+        int k = scan_one();
+        if (k != SCAN_AGAIN)
+            return k;
+        if (!(inb(KBD_STATUS) & 1))
+            return 0; /* nothing pending: non-blocking empty result */
+    }
+}
+
 int kbd_getchar(void)
 {
     for (;;) {
-        if (inb(KBD_STATUS) & 1) {
-            uint8_t sc = inb(KBD_DATA);
-
-            if (sc == 0xe0) { e0_prefix = 1; continue; }
-
-            if (sc & 0x80) {
-                uint8_t brk = sc & 0x7f;
-                if (brk == 0x1d) ctrl_down = 0;
-                if (brk == 0x2a || brk == 0x36) shift_down = 0;
-                e0_prefix = 0;
-                continue;
-            }
-
-            if (e0_prefix) {
-                e0_prefix = 0;
-                switch (sc) {
-                case 0x1d: ctrl_down = 1; break; /* right Ctrl */
-                case 0x48: return KBD_KEY_UP;
-                case 0x50: return KBD_KEY_DOWN;
-                case 0x4b: return KBD_KEY_LEFT;
-                case 0x4d: return KBD_KEY_RIGHT;
-                case 0x47: return KBD_KEY_HOME;
-                case 0x4f: return KBD_KEY_END;
-                case 0x53: return KBD_KEY_DEL;
-                case 0x1c: return '\n'; /* keypad Enter */
-                case 0x35: return '/';
-                default: break;        /* keypad/nav keys we ignore */
-                }
-                continue;
-            }
-
-            if (sc == 0x1d) { ctrl_down = 1; continue; }
-            if (sc == 0x2a || sc == 0x36) { shift_down = 1; continue; }
-            if (sc == 0x3a) { caps_lock = !caps_lock; continue; }
-
-            if (sc >= 128) continue;
-            char c = translate(sc);
-            if (ctrl_down) {
-                if (sc == 0x1c) return '\n'; /* Ctrl+Enter */
-                if (sc == 0x1a) return 27;   /* Ctrl+[ = Esc */
-                int code = ctrl_code(c);
-                if (code != 0) return code;
-                continue;                    /* other Ctrl chords: ignore */
-            }
-            if (c != 0) return c;
-        }
+        int k = kbd_poll();
+        if (k != 0)
+            return k;
         /* no interrupts are enabled - spin briefly instead of hlt */
         __asm__ volatile("pause");
     }

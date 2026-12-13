@@ -13,7 +13,27 @@ void fb_putc(char c);
 void fb_clear(void); /* wipe to black, cursor home */
 int fb_ok(void); /* nonzero if a usable 32bpp RGB framebuffer is active */
 uint64_t fb_columns(void); /* text columns, 0 when the framebuffer is off */
+uint64_t fb_rows(void);    /* text rows, 0 when the framebuffer is off */
 void fb_set_fg(uint32_t rgb); /* set glyph colour, 0x00RRGGBB */
+
+/* ---- TUI support (M5) -------------------------------------------------
+ * These are additive: fb_putc keeps its scrolling behaviour for the shell.
+ * The TUI drives the screen with fb_cell/fb_fill and its own cursor, so it
+ * never triggers fb_putc's auto-scroll. */
+
+/* Draw one character cell at (col,row) with explicit foreground/background
+ * colours. Out-of-range coordinates are ignored. */
+void fb_cell(uint64_t col, uint64_t row, char c, uint32_t fg, uint32_t bg);
+
+/* Fill a w x h cell rectangle with a background colour (no glyphs). */
+void fb_fill(uint64_t col, uint64_t row, uint64_t w, uint64_t h, uint32_t bg);
+
+/* Move the shell's text cursor (in cells). Used to park the cursor before the
+ * TUI takes over and to put it back on exit. */
+void fb_goto(uint64_t col, uint64_t row);
+
+/* Read the shell's current text cursor position (in cells). */
+void fb_cursor(uint64_t *col, uint64_t *row);
 
 #ifdef __cplusplus
 }

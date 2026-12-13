@@ -15,7 +15,10 @@ send() {
 }
 
 {
-    sleep 30
+    # BOOT_WAIT is overridable: running several QEMU guests back to back (as
+    # tools/check-all.sh does) slows SeaBIOS down noticeably, so the suite
+    # passes a larger value.
+    sleep "${BOOT_WAIT:-30}"
     send m e m tab ret                       # Tab -> meminfo
     sleep 0.5
     send v e r ret                           # ver (1)

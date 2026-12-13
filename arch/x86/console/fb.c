@@ -130,3 +130,67 @@ void fb_putc(char c)
     if (cur_x + GLYPH_W > fb_width)
         fb_newline();
 }
+
+/* ---- TUI support ------------------------------------------------------ */
+
+uint64_t fb_rows(void)
+{
+    return fb_active ? fb_height / GLYPH_H : 0;
+}
+
+void fb_cell(uint64_t col, uint64_t row, char c, uint32_t fg, uint32_t bg)
+{
+    if (!fb_active) return;
+    uint64_t cols = fb_width / GLYPH_W;
+    uint64_t rows = fb_height / GLYPH_H;
+    if (col >= cols || row >= rows) return;
+
+    if (c < FONT_FIRST || c > FONT_LAST)
+        c = (c == 0) ? ' ' : '?';
+
+    const uint8_t *glyph = &font_glyphs[(c - FONT_FIRST) * GLYPH_H];
+    uint64_t px = col * GLYPH_W;
+    uint64_t py = row * GLYPH_H;
+    fg &= 0x00ffffffu;
+    bg &= 0x00ffffffu;
+
+    for (int r = 0; r < GLYPH_H; r++) {
+        uint8_t bits = glyph[r];
+        volatile uint32_t *line =
+            (volatile uint32_t *)((volatile uint8_t *)fb_base + (py + r) * fb_pitch);
+        for (int x = 0; x < GLYPH_W; x++)
+            line[px + x] = (bits & (0x80u >> x)) ? fg : bg;
+    }
+}
+
+void fb_fill(uint64_t col, uint64_t row, uint64_t w, uint64_t h, uint32_t bg)
+{
+    if (!fb_active) return;
+    uint64_t cols = fb_width / GLYPH_W;
+    uint64_t rows = fb_height / GLYPH_H;
+    if (col >= cols || row >= rows) return;
+    if (col + w > cols) w = cols - col;
+    if (row + h > rows) h = rows - row;
+
+    uint64_t x0 = col * GLYPH_W, x1 = (col + w) * GLYPH_W;
+    uint64_t y0 = row * GLYPH_H, y1 = (row + h) * GLYPH_H;
+    bg &= 0x00ffffffu;
+    for (uint64_t y = y0; y < y1; y++) {
+        volatile uint32_t *line =
+            (volatile uint32_t *)((volatile uint8_t *)fb_base + y * fb_pitch);
+        for (uint64_t x = x0; x < x1; x++)
+            line[x] = bg;
+    }
+}
+
+void fb_goto(uint64_t col, uint64_t row)
+{
+    cur_x = col * GLYPH_W;
+    cur_y = row * GLYPH_H;
+}
+
+void fb_cursor(uint64_t *col, uint64_t *row)
+{
+    if (col) *col = cur_x / GLYPH_W;
+    if (row) *row = cur_y / GLYPH_H;
+}
