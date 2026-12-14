@@ -49,6 +49,10 @@ int ata_flush(int index);
  * Returns 0 on success. */
 int ata_identify_words(int index, uint16_t *out256);
 
+/* Diagnostic: current status byte of the drive's channel. */
+uint8_t ata_status(int index);
+uint8_t ata_error(int index);
+
 /* Last error, for the UI to display. */
 const char *ata_last_error(void);
 

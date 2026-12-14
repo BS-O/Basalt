@@ -13,6 +13,7 @@
 #include "mm/pmm.h"
 #include "plugins/plugins.h"
 #include "shell/shell.h"
+#include "installer/installer.h"
 #include "string.h"
 #include "version.h"
 
@@ -91,10 +92,19 @@ extern "C" void kmain(struct limine_framebuffer_request *fb_request)
         kprintf("plugins  : hint - search 'basalt plugin' on GitHub (github.com/BS-O/Basalt)\n");
     }
 
+#if defined(BASALT_INSTALLER)
+    /* Installer variant: same kernel, different destination. The wizard owns
+     * the screen until it finishes, then we stop. */
+    kprintf("\nBasaltCore installer. handing over to the wizard...\n\n");
+    (void)installer_run();
+    kprintf("\ninstaller finished. halting.\n");
+    basalt::halt();
+#else
     kprintf("\nBasaltCore is ready. starting shell...\n\n");
 
     /* ---- shell (never returns) ---- */
     shell_run();
 
     basalt::halt();
+#endif
 }

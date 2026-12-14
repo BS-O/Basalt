@@ -36,5 +36,7 @@ int sh_ata_read(int i, uint32_t lba, uint32_t count, void *buf) { return ata_rea
 int sh_ata_write(int i, uint32_t lba, uint32_t count, const void *buf) { return ata_write(i, lba, count, buf); }
 const char *sh_ata_last_error(void) { return ata_last_error(); }
 int sh_ata_identify_all(int i, uint16_t *out256) { return ata_identify_words(i, out256); }
+uint8_t sh_ata_status(int i) { return ata_status(i); }
+uint8_t sh_ata_error(int i) { return ata_error(i); }
 
 } // extern "C"

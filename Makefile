@@ -30,6 +30,21 @@ CFLAGS   := $(KCFLAGS) -std=gnu11
 CXXFLAGS := $(KCFLAGS) -std=gnu++17 -fno-exceptions -fno-rtti -fno-use-cxa-atexit
 ASFLAGS  := $(KCFLAGS)
 
+# --- M5.2 installer variant -------------------------------------------
+# `make INSTALLER=1` builds the same kernel with the installer as its main
+# entry point instead of the shell, and produces build/basalt-install.iso.
+# Objects land in a separate directory so the two variants never mix.
+ifeq ($(INSTALLER),1)
+  BUILD   := build/installer
+  KERNEL  := $(BUILD)/basalt-install.elf
+  ISO     := $(BUILD)/basalt-install.iso
+  ISOROOT := $(BUILD)/iso_root
+  KCFLAGS += -DBASALT_INSTALLER=1
+  CFLAGS   := $(KCFLAGS) -std=gnu11
+  CXXFLAGS := $(KCFLAGS) -std=gnu++17 -fno-exceptions -fno-rtti -fno-use-cxa-atexit
+  ASFLAGS  := $(KCFLAGS)
+endif
+
 LDFLAGS := -nostdlib -z max-page-size=0x1000 -z noexecstack -T linker/x86_64.ld
 
 OBJS := \
@@ -54,13 +69,15 @@ OBJS := \
 	$(BUILD)/tui.o \
 	$(BUILD)/tui_cxx.o \
 	$(BUILD)/marketplace.o \
+	$(BUILD)/installer.o \
+	$(BUILD)/installer_cxx.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic lib/kstd
-vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins kernel/tui
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic kernel/installer lib/kstd
+vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins kernel/tui kernel/installer
 vpath %.S   boot/x86 arch/x86/cpu
 
-.PHONY: all iso run check check-isa check-shell check-line check-tui font site clean
+.PHONY: all iso iso-install run check check-isa check-shell check-line check-tui check-ata check-installer font site clean
 
 all: $(KERNEL)
 
@@ -106,6 +123,16 @@ PLUGIN_CFLAGS := -ffreestanding -fno-builtin -fPIC -fno-stack-protector \
                  $(MARCH) -Ikernel -O2 -g -std=gnu11
 
 iso: $(ISO)
+
+# Installer ISO: same sources, CONFIG entry point = installer wizard.
+iso-install:
+	bash tools/build-installer.sh
+
+check-ata:
+	bash tools/m52-ata-test.sh
+
+check-installer:
+	bash tools/m52-installer-test.sh
 
 $(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN) $(BUILD)/marketplace.o | $(BUILD)/plugins
 	rm -rf $(ISOROOT)

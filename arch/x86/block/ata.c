@@ -33,7 +33,7 @@
 #define CMD_SET_FEATURES  0xEF
 
 /* ATA timeouts, in polling iterations. Generous: TCG emulation is slow. */
-#define POLL_LIMIT 2000000u
+#define POLL_LIMIT 20000000u
 
 static struct ata_drive drives[ATA_MAX_DRIVES];
 static int drive_count;
@@ -65,12 +65,35 @@ static int wait_not_busy(int ch)
     return -1;
 }
 
+/*
+ * Wait for the device to be ready to transfer a PIO block.
+ *
+ * QEMU (and real drives after an implicit seek) can report BSY together with
+ * DRQ: the status byte goes 0xd0 = BSY|RDY|... for a moment while the data
+ * register is already primed. Requiring BSY to be clear first therefore hangs.
+ * Accept as soon as DRQ is set and no error/device-fault bit is raised.
+ */
 static int wait_drq(int ch)
 {
     for (uint32_t i = 0; i < POLL_LIMIT; i++) {
         uint8_t st = inb(ch_io(ch) + 7);
         if (st & (ST_ERR | ST_DF)) return -1;
-        if (!(st & ST_BSY) && (st & ST_DRQ)) return 0;
+        if (st & ST_DRQ) return 0;
+    }
+    return -1;
+}
+
+/*
+ * Like wait_not_busy() but reads the PRIMARY status port instead of the alt
+ * status port. Required after issuing a PIO command: reading alt-status in
+ * QEMU clears the pending DRQ, which truncates the transfer.
+ */
+static int wait_not_busy_primary(int ch)
+{
+    for (uint32_t i = 0; i < POLL_LIMIT; i++) {
+        uint8_t st = inb(ch_io(ch) + 7);
+        if (st & (ST_ERR | ST_DF)) return -1;
+        if (!(st & ST_BSY)) return 0;
     }
     return -1;
 }
@@ -79,7 +102,7 @@ static int wait_drq(int ch)
 static int select_drive(int ch, int drv)
 {
     uint16_t io = ch_io(ch);
-    outb(io + 6, (uint8_t)(0xA0 | (drv << 4)));
+    outb(io + 6, (uint8_t)(0xE0 | (drv << 4)));   /* 0xE0 = LBA mode; 0xA0 would select CHS */
     delay_400ns(ch);
     for (uint32_t i = 0; i < 50000; i++) {
         uint8_t st = inb(ch_io(ch) + 7);
@@ -102,6 +125,33 @@ static void ata_string(char *dst, const uint16_t *src, int words)
         dst[i] = 0;
 }
 
+/*
+ * Soft-reset a channel and wait for both drives to settle.
+ * Per ATA-1: after SRST deassert the device sets BSY for up to 31s (real
+ * hardware) or a few ms (emulated); we must poll until BSY clears AND the
+ * status is not 0x00/0xFF before talking to it.
+ */
+static int channel_reset(int ch)
+{
+    outb(ch_ctrl(ch), 0x04);   /* SRST = 1 */
+    delay_400ns(ch);
+    delay_400ns(ch);
+    delay_400ns(ch);
+    delay_400ns(ch);
+    outb(ch_ctrl(ch), 0x00);   /* SRST = 0 */
+    delay_400ns(ch);
+    delay_400ns(ch);
+    delay_400ns(ch);
+    delay_400ns(ch);
+
+    for (uint32_t i = 0; i < POLL_LIMIT; i++) {
+        uint8_t st = inb(ch_io(ch) + 7);
+        if (st == 0xFF) return -1;          /* no controller */
+        if (!(st & ST_BSY)) return 0;
+    }
+    return -1;
+}
+
 static int identify(int ch, int drv, struct ata_drive *out)
 {
     uint16_t io = ch_io(ch);
@@ -115,17 +165,19 @@ static int identify(int ch, int drv, struct ata_drive *out)
     outb(io + 4, 0);
     outb(io + 5, 0);
     outb(io + 7, CMD_IDENTIFY);
-    delay_400ns(ch);
 
-    /* A non-ATA device leaves status at 0 after a short delay. */
+    /* NOTE: do NOT call delay_400ns() here. It reads the ALT STATUS port
+     * (0x3f6), and in QEMU reading alt-status after a PIO command clears the
+     * DRQ that the device just raised, so the 256-word transfer would die a
+     * few words in. Poll the primary status port instead. */
     uint8_t st = inb(io + 7);
     if (st == 0)
+        return -1;   /* no device on this position */
+
+    if (wait_not_busy_primary(ch) != 0)
         return -1;
 
-    if (wait_not_busy(ch) != 0)
-        return -1;
-
-    /* ATAPI devices set the signature in LBA mid/high instead of DRQ. */
+    /* ATAPI devices put 0x14/0xEB in LBA mid/high instead of asserting DRQ. */
     if (!(inb(io + 7) & ST_DRQ) || inb(io + 4) != 0 || inb(io + 5) != 0)
         return -1;
 
@@ -133,9 +185,7 @@ static int identify(int ch, int drv, struct ata_drive *out)
         /* Two statements on purpose: `inb() | (inb() << 8)` has unspecified
          * evaluation order and the data port advances on every read, which
          * swapped/duplicated words (the driver once reported a bogus model). */
-        uint16_t lo = inb(io);
-        uint16_t hi = inb(io);
-        buf[i] = (uint16_t)(lo | (hi << 8));
+        buf[i] = inw(io);
     }
 
     out->present = 1;
@@ -154,11 +204,11 @@ int ata_init(void)
         drives[i].present = 0;
 
     for (int ch = 0; ch < 2; ch++) {
-        /* soft reset the channel once so a previous stage cannot wedge it */
-        outb(ch_ctrl(ch), 0x04);
-        delay_400ns(ch);
-        outb(ch_ctrl(ch), 0x00);
-        delay_400ns(ch);
+        /* Reset the channel and WAIT for BSY to clear before probing. The
+         * previous version reset and immediately called IDENTIFY, which made
+         * QEMU answer mid-reset and lose DRQ a few words into the transfer. */
+        if (channel_reset(ch) != 0)
+            continue;
 
         for (int drv = 0; drv < 2; drv++) {
             struct ata_drive d;
@@ -194,7 +244,8 @@ static int setup_lba(int index, uint32_t lba, uint32_t count, uint8_t cmd)
     outb(io + 4, (uint8_t)((lba >> 8) & 0xFF));
     outb(io + 5, (uint8_t)((lba >> 16) & 0xFF));
     outb(io + 7, cmd);
-    delay_400ns(d->channel);
+    /* do not read alt-status here: it would clear the DRQ we are about to poll */
+    (void)inb(io + 7);
     return 0;
 }
 
@@ -210,12 +261,11 @@ int ata_read(int index, uint32_t lba, uint32_t count, void *buf)
 
     for (uint32_t s = 0; s < count; s++) {
         if (wait_drq(d->channel) != 0) { set_err("read: DRQ timeout"); return -1; }
+        uint8_t _st = inb(io + 7); (void)_st;
         for (int i = 0; i < 256; i++) {
-            uint16_t lo = inb(io);
-            uint16_t hi = inb(io);
-            p[s * 256 + i] = (uint16_t)(lo | (hi << 8));
+            p[s * 256 + i] = inw(io);
         }
-        delay_400ns(d->channel);
+        (void)inb(io + 7);
     }
     return 0;
 }
@@ -233,11 +283,9 @@ int ata_write(int index, uint32_t lba, uint32_t count, const void *buf)
     for (uint32_t s = 0; s < count; s++) {
         if (wait_drq(d->channel) != 0) { set_err("write: DRQ timeout"); return -1; }
         for (int i = 0; i < 256; i++) {
-            uint16_t w = p[s * 256 + i];
-            outb(io, (uint8_t)(w & 0xFF));
-            outb(io, (uint8_t)(w >> 8));
+            outw(io, p[s * 256 + i]);
         }
-        delay_400ns(d->channel);
+        (void)inb(io + 7);
     }
     if (wait_not_busy(d->channel) != 0) { set_err("write: busy timeout"); return -1; }
     return 0;
@@ -258,21 +306,13 @@ int ata_identify_words(int index, uint16_t *out256)
     outb(io + 4, 0);
     outb(io + 5, 0);
     outb(io + 7, CMD_IDENTIFY);
-    delay_400ns(d->channel);
-    if (wait_not_busy(d->channel) != 0) { set_err("identify: busy"); return -1; }
+    /* Same rule as identify(): never read alt-status after the command. */
+    if (wait_not_busy_primary(d->channel) != 0) { set_err("identify: busy"); return -1; }
     if (!(inb(io + 7) & ST_DRQ)) { set_err("identify: no DRQ"); return -1; }
 
-    /* Read the 256-word IDENTIFY block. The device raises DRQ per 256-word
-     * burst, but some emulated chipsets drop it if we do not re-check BSY/DRQ
-     * while draining - so poll every 32 words. */
+    /* Drain the whole 256-word block in one go. */
     for (int i = 0; i < 256; i++) {
-        if ((i & 31) == 0 && i != 0) {
-            if (wait_not_busy(d->channel) != 0) { set_err("identify: busy mid-read"); return -1; }
-            if (!(inb(io + 7) & ST_DRQ)) { set_err("identify: DRQ lost mid-read"); return -1; }
-        }
-        uint16_t lo = inb(io);
-        uint16_t hi = inb(io);
-        buf[i] = (uint16_t)(lo | (hi << 8));
+        buf[i] = inw(io);
     }
 
     for (int i = 0; i < 256; i++)
@@ -287,4 +327,18 @@ int ata_flush(int index)
     outb(ch_io(d->channel) + 7, CMD_FLUSH);
     if (wait_not_busy(d->channel) != 0) { set_err("flush: busy timeout"); return -1; }
     return 0;
+}
+
+/* Diagnostic: current status byte of a drive's channel, for the shell. */
+uint8_t ata_status(int index)
+{
+    if (index < 0 || index >= drive_count) return 0;
+    return inb(ch_io(drives[index].channel) + 7);
+}
+
+/* Diagnostic: error register of a drive's channel. */
+uint8_t ata_error(int index)
+{
+    if (index < 0 || index >= drive_count) return 0;
+    return inb(ch_io(drives[index].channel) + 1);
 }
