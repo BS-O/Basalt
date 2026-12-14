@@ -9,19 +9,34 @@ pair_en: /PROJECT-GUIDE/en/
 # Basalt 项目详细指南
 
 > 覆盖仓库内**每一个文件**的用途、使用方法、修改指引与排障经验。
-> 适用于 `main` 分支 M2 里程碑（动态 PMM / IDT+panic / bsh shell 历史·补全·颜色 / BSPL v2 插件）。
+> 适用于 `main` 分支 **M5.1** 里程碑（动态 PMM / IDT+panic / bsh shell v3 / 插件市场 / 双镜像 / 真·全屏 TUI）。
 
 | | |
 |---|---|
-| 文档版本 | v2.2（随 M2 更新） |
-| 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录） |
-| 快速链接 | GitHub：<https://github.com/BS-O/Basalt> · 本页线上版见仓库 Pages |
+| 文档版本 | **v3.0（随 M5.1 更新，2026-12）** |
+| 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录 ADR-001~010） |
+| 快速链接 | GitHub：<https://github.com/BS-O/Basalt> · 站点：<https://basalt.bsct.top/> |
+
+> **版本演进提示**：本文档上一版停在 v2.2（M2）。M3~M5.1 的变更集中在 §4.13~§4.15 与 §5.4，其余章节的架构描述仍然有效。
 
 ---
 
 ## 1. 项目是什么
 
-Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研 x86-64 内核**的教学/研究项目。M0 只做“能启动 + hello world”；M1 加入位图 PMM、启动日志、键盘与 bsh shell、BSPL 插件；**当前 M3** 把内核稳固化（IDT + 完整 panic、动态 PMM）与 shell 体验（历史/Tab/颜色、行编辑与 Ctrl 快捷键）合并完成。
+Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研 x86-64 内核**的教学/研究项目，内核本体称 **BasaltCore**。里程碑演进：
+
+| 里程碑 | 版本 | 内容 |
+|---|---|---|
+| M0 | 0.0.1 | 能启动 + hello world（Limine → framebuffer/串口） |
+| M1 | 0.1.0 | 位图 PMM、启动日志、PS/2 键盘、bsh shell、BSPL 插件机制 |
+| M2 | 0.2.0 | IDT + 完整 panic 转储、动态 PMM |
+| M2.1 | 0.2.1 | framebuffer 背景擦除修复 |
+| M3 | 0.3.0 | 行编辑与键盘体验（方向键/Home/End/Delete、Ctrl 快捷键、历史、Tab 补全、颜色） |
+| M4 | 0.4.0 | 插件市场索引（`market` 命令）、shell 命令表重构 |
+| M5 | 0.5.0 | `tui` 命令（**当时仅切换提示符**）、`make img` 磁盘镜像 |
+| **M5.1** | **0.5.1** | **真·全屏 TUI**（影子缓冲 + 面板 + 非阻塞事件循环）、`check-all.sh` 修复 |
+
+> ⚠️ M5 的 `tui` 只是把提示符换成 `tui# `，**不是文本界面**；M5.1 才在 `kernel/tui/` 里实现真正的全屏 UI。读历史提交时注意这个区别。
 
 引导链路一图流：
 
@@ -262,11 +277,50 @@ limine-bios-cd.bin + limine-uefi-cd.bin + limine.conf + basalt.elf    │
 |---|---|---|
 | `all`（默认） | 链接 `build/basalt.elf` | 全部 `.o` + 链接脚本 |
 | `font` | 重新生成 `terminus_font.h` | BDF + genfont.py |
-| `iso` | 编宿主工具 → 组 ISO → `bios-install` | ELF + limine.conf + 引导二进制 |
+| `iso` | 编宿主工具 → 组 ISO（**M5 起不再 `bios-install`**，El Torito 已够） | ELF + limine.conf + 引导二进制 + 插件 |
+| `img` | **M5 新增**：复制 ISO 后执行 `bios-install`，产出可写磁盘镜像 `build/basalt.img` | iso |
 | `run` | QEMU 带窗口运行 ISO | iso |
-| `check` | headless 冒烟：25s 超时（CI 传 90），grep COM1 日志找 M2 启动日志 + 插件 init | iso |
-| `check-shell` | 交互冒烟：QEMU monitor 发按键，断言 Tab 补全/Up 历史/panic 转储 | iso |
+| `check` | headless 冒烟：grep COM1 找启动日志 + 插件 init | iso |
+| `check-isa` | 扫描 ELF 确认无 BMI2 等超基线指令 | ELF + 插件 ELF |
+| `check-shell` | 交互冒烟：monitor 发按键，断言 Tab 补全/Up 历史/panic 转储 | iso |
+| `check-line` | **M3**：行编辑、Ctrl 快捷键、历史、panic | iso |
+| `check-tui` | **M5.1**：进入全屏 TUI、截图像素断言（状态栏/面板/提示行）、干净退出 | iso |
+| `site` | 同步 README → 站点嵌入副本 | — |
 | `clean` | 删除 build/ 与生成的字模头 | — |
+
+**一条命令跑全部**：`bash tools/check-all.sh`（依次跑 check-isa/check/check-shell/check-line/check-tui，任一失败即报目标名）。
+
+> `check-all.sh` 的坑（M5.1 修过）：原来写成 `if make ... \| tail -2`，判断的是 **tail 的退出码**而非 make 的，失败被静默忽略。现在用 `$?` 捕获。
+
+### 4.13 M3 新增（shell 体验）
+
+| 文件 | 用途 |
+|---|---|
+| `kernel/shell/shell.c` | 行编辑器（`struct line`：buf/len/pos/shown），方向键/Home/End/Delete、Ctrl+A/B/D/E/F/K/L/U/W、Ctrl+C 取消、16 条历史（Up/Down）、Tab 补全命令名、ANSI 风格颜色常量 |
+| `arch/x86/io/kbd.c` | 0xE0 扩展键前缀解析（方向键/Home/End/Delete），Ctrl 组合键输出控制码 |
+| `tools/m3-shell-test.sh` | 通过 QEMU monitor `sendkey` 注入按键，断言编辑行为 + panic 转储 |
+
+### 4.14 M4 新增（插件市场）
+
+| 文件 | 用途 |
+|---|---|
+| `tools/marketplace.py` | 扫描 `build/*.bpl`，解析 BSPL 头（**32 字节，无 size 字段**），生成 `build/marketplace.c`（三个数组 + count）与 `build/marketplace.json` |
+| `kernel/shell/shell.c` | `struct cmd_entry` 命令表替代 strcmp 链；`market` 命令列出市场条目及安装状态 |
+| `tools/marketplace.py` 的坑 | 旧版在 offset 28 读一个假的 `uint32 size`（实为 `ver_off` 低 4 字节）。值未被使用所以没炸，但任何依赖者都会中招——M5 已改 |
+
+### 4.15 M5 / M5.1 新增（磁盘镜像 + 真 TUI）
+
+| 文件 | 用途 |
+|---|---|
+| `kernel/tui/tui.{c,h}` | **全屏 TUI 引擎**：影子缓冲（`struct cell` 记 char/fg/bg）、逐格增量重绘、状态栏、内存面板（PMM 帧统计 + 用量条）、插件面板（名字/版本/状态）、底部命令行；Esc/F10 退出 |
+| `kernel/tui/tui_cxx.cpp` | C-ABI 桥：`hw_cell/hw_fill/hw_cols/hw_rows/hw_clear/hw_goto` + 版本串 + 插件元数据（模式同 `shell_cxx.cpp`） |
+| `arch/x86/console/fb.{h,c}` | TUI 原语（**纯增量**，`fb_putc` 滚动行为不变）：`fb_rows` / `fb_cell` / `fb_fill` / `fb_goto` / `fb_cursor` |
+| `arch/x86/io/kbd.{h,c}` | `kbd_poll()` 非阻塞读键（TUI 事件循环用）；`kbd_getchar()` 改为其包装；F10（scancode 0x44） |
+| `tools/m51-tui-test.sh` | 串口断言（进出、退出后 shell 可用）+ **截图像素断言**（状态栏色带 / 面板字形数 / 提示行） |
+| `tools/tui-shot.sh` | 单独截取 TUI 画面，便于人工查看 |
+| `arch/x86/block/ata.{h,c}` | **M5.2 未完成**：ATA PIO 驱动骨架。能识别设备、能发 IDENTIFY，但 256 字数据传输中途丢 DRQ，详见 `docs/M52-PROGRESS.md` |
+
+**TUI 关键设计**：影子缓冲对比后只推变化的格子（避免全屏闪烁）；事件循环用 `kbd_poll()` + `pause` 自旋（IRQ 仍关闭）；屏幕尺寸小于 40×10 格时拒绝进入并回退 bsh。
 
 ### 5.3 编译选项逐条理由（KCFLAGS）
 
