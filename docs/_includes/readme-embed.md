@@ -79,7 +79,7 @@ shell 命令：`help` `ver` `clear` `echo` `meminfo` `plugins` `panic` `halt`。
 
 ## 文档
 
-- [AGENTS.md](AGENTS.md) —— AI 编码工具入口（opencode/Pi/trae/zcode 等自动读取）
+- [AGENTS.md](https://github.com/BS-O/Basalt/blob/main/AGENTS.md) —— AI 编码工具入口（opencode/Pi/trae/zcode 等自动读取）
 - [docs/AGENT-HANDBOOK.md](https://github.com/BS-O/Basalt/blob/main/docs/AGENT-HANDBOOK.md) —— 交接手册：完整背景、踩坑实录、路线图（后续开发者的主通道）
 - [docs/PROJECT-GUIDE.md](https://github.com/BS-O/Basalt/blob/main/docs/PROJECT-GUIDE.md) —— 每个文件的用途与用法
 - [docs/ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md) —— 分层架构与引导链路

@@ -11,8 +11,9 @@ rewrite() {
     -e 's|(docs/adr/)|(https://github.com/BS-O/Basalt/tree/main/docs/adr/)|g' \
     -e 's|(docs/|(https://github.com/BS-O/Basalt/blob/main/docs/|g' \
     -e 's|(third_party/|(https://github.com/BS-O/Basalt/blob/main/third_party/|g' \
-    -e 's|(README-EN.md)|(https://basalt.bsct.top/readme/en/)|g' \
-    -e 's|(README.md)|(https://basalt.bsct.top/readme/)|g' \
+    -e 's|(AGENTS\.md)|(https://github.com/BS-O/Basalt/blob/main/AGENTS.md)|g' \
+    -e 's|(README-EN\.md)|(https://basalt.bsct.top/readme/en/)|g' \
+    -e 's|(README\.md)|(https://basalt.bsct.top/readme/)|g' \
     "$1"
 }
 
