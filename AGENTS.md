@@ -62,5 +62,9 @@ wsl.exe -d Debian -- bash -c 'cd /mnt/d/Basalt && make img'                  # �
 | 开源配额登记 | third_party/README.md |
 | 网站 | https://basalt.bsct.top/ （源码 = 本仓库 docs/） |
 | 站点镜像仓（极狐，仅网站） | jihulab.com/BS-O/basalt ↔ 本地 D:\Basalt-site |
+| **完整镜像（gitcode）** | gitcode.com/blocksoft/Basalt — 含全部代码 + tag，`git push gitcode main --tags` |
+| **文档镜像（gitcode）** | gitcode.com/blocksoft/basalt-docs — 仅 docs/ 内容，国内可读 |
 | EdgeOne 包 + 单文件版 | 本地 D:\Basalt-edgeone（不入 git） |
 | 旧代码存档 | legacy/（不构建不入 git） |
+
+> **gitcode 没有 Pages**（官方文档明确"Pages 暂未开发完毕"）。gitcode 上的两个仓只用于**代码/文档浏览镜像**，公开网站只有 GitHub Pages 一个。推送 gitcode 用 SSH：`ssh -i ~/.ssh/id_ed25519 git@gitcode.com`。
