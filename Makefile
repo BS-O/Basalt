@@ -50,12 +50,13 @@ OBJS := \
 	$(BUILD)/plugins_bridge.o \
 	$(BUILD)/shell.o \
 	$(BUILD)/shell_cxx.o \
+	$(BUILD)/ata.o \
 	$(BUILD)/tui.o \
 	$(BUILD)/tui_cxx.o \
 	$(BUILD)/marketplace.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic lib/kstd
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic lib/kstd
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins kernel/tui
 vpath %.S   boot/x86 arch/x86/cpu
 

@@ -7,6 +7,7 @@
 #include "lib/kprintf.h"
 #include "mm/pmm.h"
 #include "plugins/plugins.h"
+#include "block/ata.h"
 #include "string.h"
 #include <stdint.h>
 
@@ -27,5 +28,13 @@ const char *sh_plugin_name(uint64_t i) { return plugin_name(i); }
 const char *sh_plugin_version(uint64_t i) { return plugin_version(i); }
 int sh_plugin_state(uint64_t i) { return plugin_state(i); }
 uint32_t sh_plugin_api(uint64_t i) { return plugin_api(i); }
+
+/* ---- ATA block device (M5.2) ---- */
+int sh_ata_init(void) { return ata_init(); }
+int sh_ata_drive(int i, struct ata_drive *out) { return ata_drive(i, out); }
+int sh_ata_read(int i, uint32_t lba, uint32_t count, void *buf) { return ata_read(i, lba, count, buf); }
+int sh_ata_write(int i, uint32_t lba, uint32_t count, const void *buf) { return ata_write(i, lba, count, buf); }
+const char *sh_ata_last_error(void) { return ata_last_error(); }
+int sh_ata_identify_all(int i, uint16_t *out256) { return ata_identify_words(i, out256); }
 
 } // extern "C"

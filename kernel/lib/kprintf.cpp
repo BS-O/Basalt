@@ -14,6 +14,14 @@ static void emit(const char *fmt, va_list ap)
         p++;
         if (*p == 0) break;
         if (*p == 'l') { p++; /* eat one 'l'; we always read long long */ }
+
+        /* optional zero-padded width, e.g. %04x */
+        int width = 0;
+        if (*p == '0') {
+            p++;
+            while (*p >= '0' && *p <= '9') { width = width * 10 + (*p - '0'); p++; }
+        }
+
         switch (*p) {
         case '%': basalt::console::putc('%'); break;
         case 'c': basalt::console::putc((char)va_arg(ap, int)); break;
@@ -46,6 +54,7 @@ static void emit(const char *fmt, va_list ap)
             char buf[20]; int i = 0;
             if (u == 0) buf[i++] = '0';
             while (u) { unsigned d = (unsigned)(u & 0xf); buf[i++] = (char)(d < 10 ? '0' + d : 'a' + d - 10); u >>= 4; }
+            while (i < width) buf[i++] = '0';   /* zero pad, e.g. %04x */
             while (i) basalt::console::putc(buf[--i]);
             break;
         }
