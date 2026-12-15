@@ -14,6 +14,7 @@
 #include "plugins/plugins.h"
 #include "shell/shell.h"
 #include "installer/installer.h"
+#include "vfs/vfs.h"
 #include "string.h"
 #include "version.h"
 
@@ -100,6 +101,9 @@ extern "C" void kmain(struct limine_framebuffer_request *fb_request)
     kprintf("\ninstaller finished. halting.\n");
     basalt::halt();
 #else
+    /* in-memory VFS: gives the file manager and viewer real content */
+    vfs_init();
+
     kprintf("\nBasaltCore is ready. starting shell...\n\n");
 
     /* ---- shell (never returns) ---- */

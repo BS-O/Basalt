@@ -25,6 +25,10 @@ int cjk_has_glyph(uint32_t codepoint);
 /* Glyph count, for diagnostics. */
 uint32_t cjk_glyph_count(void);
 
+/* Raw 16x16 rows for a codepoint, or NULL when the font has no glyph. The TUI
+ * shadow buffer needs these so it can defer the blit to its flush stage. */
+const uint16_t *cjk_lookup_bmp(uint32_t cp);
+
 #ifdef __cplusplus
 }
 #endif

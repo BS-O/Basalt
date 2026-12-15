@@ -69,13 +69,20 @@ OBJS := \
 	$(BUILD)/tui.o \
 	$(BUILD)/tui_cxx.o \
 	$(BUILD)/cjk.o \
+	$(BUILD)/canvas.o \
+	$(BUILD)/vfs.o \
+	$(BUILD)/app_top.o \
+	$(BUILD)/app_fm.o \
+	$(BUILD)/app_view.o \
+	$(BUILD)/app_calc.o \
+	$(BUILD)/app_settings.o \
 	$(BUILD)/marketplace.o \
 	$(BUILD)/lang.o \
 	$(BUILD)/installer.o \
 	$(BUILD)/installer_cxx.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic kernel/installer kernel/lang lib/kstd
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic kernel/installer kernel/lang kernel/vfs kernel/tui/apps lib/kstd
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins kernel/tui kernel/installer
 vpath %.S   boot/x86 arch/x86/cpu
 

@@ -15,6 +15,8 @@
 #include "tui.h"
 #include "cjk.h"
 #include "lang/lang.h"
+#include "tui/app.h"
+#include "tui/apps/apps.h"
 #include "io/kbd.h"
 #include <stdint.h>
 #include <stddef.h>
@@ -171,11 +173,43 @@ static void buf_pad2(struct cell *b, uint64_t c, uint64_t r, unsigned long v, ui
 /* ---- TUI state -------------------------------------------------------- */
 struct tui_state {
     int lang;                /* 0 = English, 1 = Chinese (toggled with F2) */
+    int app;                 /* 0 = built-in overview, else index into app_table */
     uint64_t ticks;          /* loop iterations, used for the idle clock */
     char line[96];           /* command line buffer */
     uint64_t line_len;
     const char *status;      /* transient message shown in the footer */
 };
+
+/* ---- app registry (M5.3) ----------------------------------------------
+ * Index 0 is reserved for the built-in overview, so usable apps start at 1
+ * and line up with F3..F7. */
+static const struct tui_app *app_table[6];
+
+#define APP_COUNT 6
+
+static void tui_apps_init(void)
+{
+    app_table[0] = 0;                 /* overview, drawn inline by compose() */
+    app_table[1] = app_top();
+    app_table[2] = app_fm();
+    app_table[3] = app_view();
+    app_table[4] = app_calc();
+    app_table[5] = app_settings();
+}
+
+/* Switch to `idx`, notifying the app. Returns 1 when anything changed. */
+static int tui_set_app(struct tui_state *st, int idx)
+{
+    if (idx < 0 || idx >= APP_COUNT)
+        return 0;
+    if (idx == st->app)
+        return 0;
+    st->app = idx;
+    st->status = 0;
+    if (app_table[idx] != 0 && app_table[idx]->on_enter != 0)
+        app_table[idx]->on_enter();
+    return 1;
+}
 
 /* ---- localized labels (M5.3) -----------------------------------------
  * Two parallel string tables: index 0 is English, 1 is Chinese. The TUI keeps
@@ -278,6 +312,27 @@ static void compose(struct cell *b, const struct tui_state *st)
     buf_text(b, 12, 0, tui_version_string(), C_TEXT, C_FRAME);
     buf_text(b, 1 + 12 + 6, 0, tui_milestone_string(), C_ACCENT, C_FRAME);
 
+    /* App tab strip: F1 overview, F3..F7 apps. The active one is highlighted
+     * so the key map is discoverable without documentation. */
+    {
+        uint64_t tx = 1 + 12 + 6 + 5;   /* past "M5.1" */
+        for (int i = 0; i < APP_COUNT; i++) {
+            const char *name;
+            int fn;
+            if (i == 0) { name = st->lang ? "总览" : "ovw"; fn = 1; }
+            else if (app_table[i] == 0) continue;
+            else { name = st->lang ? app_table[i]->name_zh : app_table[i]->name_en;
+                   fn = i + 2; }
+            int active = (i == st->app);
+            if (tx + 3 >= cols) break;
+            buf_cell(b, tx, 0, 'F', active ? C_ACCENT : C_DIM, C_FRAME);
+            buf_cell(b, tx + 1, 0, (char)('0' + fn), active ? C_ACCENT : C_DIM, C_FRAME);
+            buf_cell(b, tx + 2, 0, ':', active ? C_ACCENT : C_DIM, C_FRAME);
+            buf_ctext(b, tx + 3, 0, name, active ? C_WARN : C_DIM, C_FRAME);
+            tx += 3 + cjk_width(name) + 2;
+        }
+    }
+
     /* "uptime" as a fake clock driven by loop ticks (no PIT programming yet) */
     const uint64_t t = st->ticks / 400;
     const char *label = L(st, L_CLOCK);
@@ -304,6 +359,26 @@ static void compose(struct cell *b, const struct tui_state *st)
 
     uint64_t body_y = 1;
     uint64_t body_h = rows - 3;           /* leave status bar + command line */
+
+    /* App 0 is the built-in overview (two panels). Any other app draws into
+     * the same content rectangle through the canvas interface. */
+    if (st->app != 0 && app_table[st->app] != 0 &&
+        app_table[st->app]->compose != 0) {
+        struct tui_canvas cv;
+        cv.cells = (struct tui_cell *)b;
+        cv.stride = CELL_MAX_COLS;   /* backing buffer row width */
+        cv.cols = cols;
+        cv.rows = rows;
+        cv.x = 0;
+        cv.y = body_y;
+        cv.w = cols;
+        cv.h = body_h;
+
+        buf_fill(b, 0, body_y, cols, body_h, C_BG);
+        app_table[st->app]->compose(&cv);
+        goto command_line;
+    }
+
     uint64_t half = cols / 2;
 
     struct panel mem = { 0, body_y, half, body_h, L(st, L_MEMORY) };
@@ -391,6 +466,7 @@ static void compose(struct cell *b, const struct tui_state *st)
     }
 
     /* ---- command line ---- */
+command_line:;
     uint64_t cy = rows - 2;
     buf_fill(b, 0, cy, cols, 2, C_PANEL);
     buf_text(b, 1, cy, ">", C_ACCENT, C_PANEL);
@@ -465,7 +541,9 @@ int tui_run(void)
     }
 
     struct tui_state st;
+    tui_apps_init();
     st.lang = lang_is_zh() ? 1 : 0;   /* follow the global setting (set by `lang` or F2) */
+    st.app = 0;
     st.ticks = 0;
     st.line_len = 0;
     st.line[0] = 0;
@@ -492,6 +570,29 @@ int tui_run(void)
             lang_set(lang_is_zh() ? LANG_EN_US : LANG_ZH_CN);
             st.lang = lang_is_zh() ? 1 : 0;
             st.status = 0;
+            continue;
+        }
+
+        /* ---- app selection and key forwarding (M5.3) ----
+         * F1 = overview, F3..F7 = top/fm/view/calc/settings. Inside an app,
+         * ordinary keys go to it; Esc leaves the app and returns to the
+         * overview (a second Esc leaves the TUI). */
+        if (k == KBD_KEY_F1) { tui_set_app(&st, 0); continue; }
+        if (k == KBD_KEY_F3) { tui_set_app(&st, 1); continue; }
+        if (k == KBD_KEY_F4) { tui_set_app(&st, 2); continue; }
+        if (k == KBD_KEY_F5) { tui_set_app(&st, 3); continue; }
+        if (k == KBD_KEY_F6) { tui_set_app(&st, 4); continue; }
+        if (k == KBD_KEY_F7) { tui_set_app(&st, 5); continue; }
+
+        if (st.app != 0 && app_table[st.app] != 0) {
+            if (k == 27) {           /* Esc leaves the app, not the TUI */
+                tui_set_app(&st, 0);
+                continue;
+            }
+            int r = app_table[st.app]->on_key ? app_table[st.app]->on_key(k) : 0;
+            if (r == 2) {            /* app asked to hand over (fm -> view) */
+                tui_set_app(&st, 3);
+            }
             continue;
         }
 

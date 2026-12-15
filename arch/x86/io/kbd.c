@@ -110,6 +110,14 @@ static int scan_one(void)
     if (sc == 0x3a) { caps_lock = !caps_lock; return SCAN_AGAIN; }
     if (sc == 0x44) return KBD_KEY_F10; /* F10: leave the TUI */
     if (sc == 0x3C) return KBD_KEY_F2;  /* F2: toggle language */
+    /* F1, F3..F7 select a TUI app. F2 is taken by the language toggle and
+     * F10 leaves the TUI, so the app keys are the remaining ones. */
+    if (sc == 0x3B) return KBD_KEY_F1;
+    if (sc == 0x3D) return KBD_KEY_F3;
+    if (sc == 0x3E) return KBD_KEY_F4;
+    if (sc == 0x3F) return KBD_KEY_F5;
+    if (sc == 0x40) return KBD_KEY_F6;
+    if (sc == 0x41) return KBD_KEY_F7;
 
     if (sc >= 128) return SCAN_AGAIN;
     char c = translate(sc);
