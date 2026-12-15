@@ -35,6 +35,7 @@ run check
 run check-shell
 run check-line
 run check-tui
+run check-lang
 
 echo "=========================================="
 if [ "$fail" -eq 0 ]; then

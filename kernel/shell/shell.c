@@ -22,6 +22,7 @@
 #include "shell.h"
 #include "io/kbd.h"
 #include "tui/tui.h"
+#include "lang/lang.h"
 #include "version.h"
 #include "block/ata.h"
 #include <stdint.h>
@@ -118,6 +119,7 @@ static void sh_help(void)
     sh_kprintf("  halt     - halt the machine\n");
     sh_kprintf("  market    - list marketplace plugins (installed status)\n");
     sh_kprintf("  tui       - enter the full-screen TUI (Esc/F10 to leave)\n");
+    sh_kprintf("  lang      - switch UI language (zh-CN / en-US)\n");
     col(C_DIM);
     sh_kprintf("Line editing: Left/Right/Home/End/Delete, Ctrl+A/B/D/E/F/K/L/U/W, Ctrl+C cancels.\n");
     sh_kprintf("History: Up/Down. Completion: Tab.\n");
@@ -307,6 +309,9 @@ static void sh_tui_cmd(char *args) {
         sh_kprintf("left the TUI, back in bsh\n");
 }
 
+/* Forward declaration: the table below references this before its body. */
+static void sh_lang_cmd(char *args);
+
 static const struct cmd_entry commands[] = {
     { "help",   0, sh_help_cmd },
     { "ver",    0, sh_ver_cmd },
@@ -319,6 +324,7 @@ static const struct cmd_entry commands[] = {
     { "market", 0, sh_market_cmd },
     { "ata",    "ata ",  sh_ata_cmd },
     { "tui",    0, sh_tui_cmd },
+    { "lang",   "lang ", sh_lang_cmd },
     { 0,        0,       0 }  /* sentinel */
 };
 
@@ -333,6 +339,9 @@ static void exec_cmd(char *cmd)
         const struct cmd_entry *e = &commands[i];
         if (e->prefix) {
             if (s_starts(cmd, e->prefix)) { e->run(cmd + strlen(e->prefix)); return; }
+            /* Also accept the bare command: `lang` with no argument still has
+             * to reach sh_lang_cmd so it can prompt for the language. */
+            if (s_streq(cmd, e->name)) { e->run(cmd + strlen(e->name)); return; }
         } else if (s_streq(cmd, e->name)) {
             e->run(cmd); return;
         }
@@ -667,6 +676,127 @@ static void tab_complete(struct line *l)
 }
 
 /* ---- REPL ------------------------------------------------------------- */
+
+/*
+ * Read one edited line from the keyboard into `line`, without a prompt and
+ * without touching the command history. Used by commands that ask a follow-up
+ * question (e.g. `lang`). Returns 1 on Enter, 0 if the user cancelled with
+ * Ctrl+C.
+ */
+static int sh_read_line(struct line *line)
+{
+    line_reset(line);
+    for (;;) {
+        int k = kbd_getchar();
+
+        if (k == '\n' || k == '\r') {
+            sh_putc('\n');
+            line->buf[line->len] = 0;
+            return 1;
+        }
+        if (k == 3) {                   /* Ctrl+C cancels */
+            sh_putc('\n');
+            line->buf[0] = 0;
+            line->len = 0;
+            return 0;
+        }
+        if (k == '\b') { line_backspace(line); continue; }
+        if (k == KBD_KEY_LEFT) { line_left(line); continue; }
+        if (k == KBD_KEY_RIGHT) { line_right(line); continue; }
+        if (k == KBD_KEY_HOME) { line_home(line); continue; }
+        if (k == KBD_KEY_END) { line_end(line); continue; }
+        if (k == KBD_KEY_DEL) { line_delete(line); continue; }
+        if (k == 1) { line_home(line); continue; }   /* Ctrl+A */
+        if (k == 5) { line_end(line); continue; }    /* Ctrl+E */
+        if (k == 21) { line_clear(line); continue; } /* Ctrl+U */
+        if (k >= 32 && k < 127)
+            line_insert(line, (char)k);
+    }
+}
+
+/* ---- lang: global language switch (M5.3) ------------------------------
+ *
+ * Interactive form, matching the agreed layout:
+ *
+ *   ----Language Switch----
+ *   Current language    : zh-CN
+ *   Available languages : zh-CN , en-US
+ *   ----Excuse me----
+ *   Please enter the language you would like to set: _
+ *
+ * The answer is matched case-insensitively and the bare language part is
+ * accepted too ("zh" for "zh-CN"). */
+static void sh_lang_cmd(char *args)
+{
+    col(C_PROMPT);
+    sh_kprintf("----Language Switch----\n");
+    reset_color();
+
+    sh_kprintf("Current language    : ");
+    col(C_OK);
+    sh_kprintf("%s\n", lang_current());
+    reset_color();
+
+    sh_kprintf("Available languages : ");
+    for (int i = 0; i < lang_available_count(); i++)
+        sh_kprintf("%s%s", i ? " , " : "", lang_available(i));
+    sh_kprintf("\n");
+
+    col(C_DIM);
+    sh_kprintf("----Excuse me----\n");
+    reset_color();
+
+    sh_kprintf("Please enter the language you would like to set: ");
+
+    /* A non-interactive `lang <tag>` is convenient for scripts and tests. */
+    char tag[24];
+    int n = 0;
+    if (args != 0) {
+        while (*args == ' ') args++;
+        while (*args && *args != ' ' && n < (int)sizeof(tag) - 1)
+            tag[n++] = *args++;
+    }
+    if (n == 0) {
+        static struct line line;
+        if (!sh_read_line(&line))
+            return;
+        for (size_t i = 0; i < line.len && n < (int)sizeof(tag) - 1; i++)
+            tag[n++] = line.buf[i];
+    }
+    tag[n] = 0;
+
+    /* trim surrounding spaces from the typed answer */
+    int s = 0;
+    while (tag[s] == ' ') s++;
+    int e = n;
+    while (e > s && tag[e - 1] == ' ') e--;
+    for (int i = 0; i < e - s; i++)
+        tag[i] = tag[s + i];
+    tag[e - s] = 0;
+
+    if (tag[0] == 0) {
+        col(C_DIM);
+        sh_kprintf("no language entered, nothing changed\n");
+        reset_color();
+        return;
+    }
+
+    if (lang_set(tag) == 0) {
+        col(C_OK);
+        sh_kprintf("language set to %s\n", lang_current());
+        reset_color();
+        sh_kprintf("the TUI and shell messages will use it from now on\n");
+    } else {
+        col(C_ERR);
+        sh_kprintf("unknown language '%s'\n", tag);
+        reset_color();
+        sh_kprintf("available: ");
+        for (int i = 0; i < lang_available_count(); i++)
+            sh_kprintf("%s%s", i ? " , " : "", lang_available(i));
+        sh_kprintf("\n");
+    }
+}
+
 
 void shell_run(void)
 {

@@ -14,6 +14,7 @@
  */
 #include "tui.h"
 #include "cjk.h"
+#include "lang/lang.h"
 #include "io/kbd.h"
 #include <stdint.h>
 #include <stddef.h>
@@ -464,7 +465,7 @@ int tui_run(void)
     }
 
     struct tui_state st;
-    st.lang = 1;          /* Chinese by default (M5.3) */
+    st.lang = lang_is_zh() ? 1 : 0;   /* follow the global setting (set by `lang` or F2) */
     st.ticks = 0;
     st.line_len = 0;
     st.line[0] = 0;
@@ -487,8 +488,9 @@ int tui_run(void)
         if (k == 27 || k == KBD_KEY_F10)
             break;
 
-        if (k == KBD_KEY_F2) {       /* toggle language */
-            st.lang = !st.lang;
+        if (k == KBD_KEY_F2) {       /* toggle the global language setting */
+            lang_set(lang_is_zh() ? LANG_EN_US : LANG_ZH_CN);
+            st.lang = lang_is_zh() ? 1 : 0;
             st.status = 0;
             continue;
         }

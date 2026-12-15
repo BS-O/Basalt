@@ -70,15 +70,16 @@ OBJS := \
 	$(BUILD)/tui_cxx.o \
 	$(BUILD)/cjk.o \
 	$(BUILD)/marketplace.o \
+	$(BUILD)/lang.o \
 	$(BUILD)/installer.o \
 	$(BUILD)/installer_cxx.o \
 	$(BUILD)/kmain.o
 
-vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic kernel/installer lib/kstd
+vpath %.c   boot/limine arch/x86/console arch/x86/io arch/x86/cpu arch/x86/block kernel/mm kernel/plugins kernel/shell kernel/tui kernel/panic kernel/installer kernel/lang lib/kstd
 vpath %.cpp kernel kernel/console kernel/lib kernel/shell kernel/plugins kernel/tui kernel/installer
 vpath %.S   boot/x86 arch/x86/cpu
 
-.PHONY: all iso iso-install run check check-isa check-shell check-line check-tui check-ata check-installer font site clean
+.PHONY: all iso iso-install run check check-isa check-shell check-line check-tui check-lang check-ata check-installer font site clean
 
 all: $(KERNEL)
 
@@ -227,6 +228,10 @@ check-line: $(ISO)
 # M5.1 full-screen TUI: panels, status bar, live data, clean exit.
 check-tui: $(ISO)
 	@bash tools/m51-tui-test.sh
+
+# M5.3: the global lang command (panel layout, set, reject, TUI handover).
+check-lang: $(ISO)
+	@bash tools/lang-test.sh
 
 clean:
 	rm -rf $(BUILD) $(FONT)
