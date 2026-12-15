@@ -408,20 +408,30 @@ static void flush(void)
             struct cell *n = &frame[r * CELL_MAX_COLS + c];
             struct cell *o = &shadow[r * CELL_MAX_COLS + c];
 
-            /* A CJK left cell carries a glyph pointer, so it must be compared
-             * and redrawn as a glyph rather than as a character. */
+            /* A CJK left cell carries a glyph pointer and must be drawn as a
+             * 16x16 bitmap; the following filler cell must not be painted at
+             * all, because fb_glyph16 already covered both cells. Painting the
+             * filler is what made hanzi show only their left half. */
+            if (n->c == CJK_FILLER_CELL) {
+                /* Exception: if this position used to hold ordinary content
+                 * (for example a glyph was replaced by a longer one, or the
+                 * layout shifted), that content is still on screen under the
+                 * new glyph's right half only when nothing was drawn here.
+                 * Nothing to do - the glyph covers it. But if the *old* cell
+                 * was not transparent to begin with, the glyph has already
+                 * painted over it, so merely recording the new state is right. */
+                if (o->c != CJK_FILLER_CELL || o->glyph != n->glyph ||
+                    o->fg != n->fg || o->bg != n->bg)
+                    *o = *n;
+                continue;
+            }
+
             if (n->glyph != o->glyph ||
                 n->c != o->c || n->fg != o->fg || n->bg != o->bg) {
                 if (n->glyph != 0) {
                     hw_glyph16(c, r, n->glyph, n->fg, n->bg);
                 } else {
-                    /* Ordinary cell. This also covers CJK_FILLER_CELL and the
-                     * case where a glyph *was* here last frame: painting a
-                     * space with the panel background erases the right half of
-                     * the old 16x16 glyph. Skipping fillers is what made the
-                     * Chinese text ghost through after switching to English. */
-                    hw_cell(c, r, n->c == CJK_FILLER_CELL ? ' ' : n->c,
-                            n->fg, n->bg);
+                    hw_cell(c, r, n->c, n->fg, n->bg);
                 }
                 *o = *n;
             }

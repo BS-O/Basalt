@@ -71,9 +71,14 @@ def render(font_path, threshold):
     chars = char_list()
     print(f"codepoints: {len(chars)}", file=sys.stderr)
 
-    # A 16 px face is too tight for 16x16 cells; render at 16 px and accept the
-    # slight thinning, or 15 px and centre. The latter looks better for SimSun.
-    font = ImageFont.truetype(font_path, 16)
+    # Render at 14 px inside a 16x16 cell.
+    #
+    # A 16 px face does not fit: SimSun's glyph box is about 15 px tall plus
+    # descender, so any vertical offset that saved the top cut the bottom and
+    # vice versa ("bottom pixels missing" / "top pixels missing"). Rendering at
+    # 14 px leaves a one-pixel margin above and below, which is the standard
+    # trick for 16x16 CJK dot-matrix fonts.
+    font = ImageFont.truetype(font_path, 14)
 
     codes = []
     unicodes = []
@@ -81,9 +86,10 @@ def render(font_path, threshold):
     for hi, lo, ch in chars:
         img = Image.new("L", (CELL, CELL), 0)
         d = ImageDraw.Draw(img)
-        # Anchor the glyph on the baseline: SimSun's CJK box is 16 px tall.
+        # Centre the 14 px glyph in the 16 px cell: one pixel of headroom top
+        # and bottom, so neither edge gets clipped.
         try:
-            d.text((0, -2), ch, font=font, fill=255)
+            d.text((0, 1), ch, font=font, fill=255)
         except Exception:
             continue
         px = img.load()
