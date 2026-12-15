@@ -15,6 +15,7 @@ extern "C" {
 #define KBD_KEY_END   0x105
 #define KBD_KEY_DEL   0x106
 #define KBD_KEY_F10   0x10a
+#define KBD_KEY_F2    0x10b
 
 /* Initialize the PS/2 controller (flush, enable port 1). */
 void kbd_init(void);

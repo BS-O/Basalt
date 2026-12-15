@@ -109,6 +109,7 @@ static int scan_one(void)
     if (sc == 0x2a || sc == 0x36) { shift_down = 1; return SCAN_AGAIN; }
     if (sc == 0x3a) { caps_lock = !caps_lock; return SCAN_AGAIN; }
     if (sc == 0x44) return KBD_KEY_F10; /* F10: leave the TUI */
+    if (sc == 0x3C) return KBD_KEY_F2;  /* F2: toggle language */
 
     if (sc >= 128) return SCAN_AGAIN;
     char c = translate(sc);

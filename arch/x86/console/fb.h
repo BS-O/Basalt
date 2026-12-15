@@ -28,6 +28,10 @@ void fb_cell(uint64_t col, uint64_t row, char c, uint32_t fg, uint32_t bg);
 /* Fill a w x h cell rectangle with a background colour (no glyphs). */
 void fb_fill(uint64_t col, uint64_t row, uint64_t w, uint64_t h, uint32_t bg);
 
+/* Draw a 16x16 bitmap glyph across two adjacent 8-wide cells (M5.3 CJK). */
+void fb_glyph16(uint64_t col, uint64_t row, const uint16_t *rows16,
+                uint32_t fg, uint32_t bg);
+
 /* Move the shell's text cursor (in cells). Used to park the cursor before the
  * TUI takes over and to put it back on exit. */
 void fb_goto(uint64_t col, uint64_t row);

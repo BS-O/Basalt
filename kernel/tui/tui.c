@@ -13,6 +13,7 @@
  *   the C++ side is reached through the sh_* / hw_* wrappers in tui_cxx.cpp.
  */
 #include "tui.h"
+#include "cjk.h"
 #include "io/kbd.h"
 #include <stdint.h>
 #include <stddef.h>
@@ -36,6 +37,10 @@ const char *tui_version_string(void);
 const char *tui_milestone_string(void);
 const char *tui_plugin_version(uint64_t i);
 int tui_plugin_state(uint64_t i);
+const uint16_t *cjk_lookup_bmp(uint32_t cp);
+void hw_glyph16(uint64_t col, uint64_t row, const uint16_t *rows16,
+                uint32_t fg, uint32_t bg);
+uint64_t cjk_width(const char *s);
 
 /* ---- palette (matches the site's dark theme) -------------------------- */
 #define C_BG      0x000a0a0du
@@ -59,10 +64,16 @@ int tui_plugin_state(uint64_t i);
 #define CELL_MAX_COLS 256
 #define CELL_MAX_ROWS 96
 
+/* Sentinel characters marking CJK cells in the shadow buffer. They never reach
+ * the framebuffer as-is: flush() expands them into a glyph blit. */
+#define CJK_GLYPH_CELL  0x01
+#define CJK_FILLER_CELL 0x02
+
 struct cell {
     char c;
     uint32_t fg;
     uint32_t bg;
+    const uint16_t *glyph;   /* non-NULL: draw a 16x16 CJK bitmap at this cell */
 };
 
 static struct cell shadow[CELL_MAX_ROWS * CELL_MAX_COLS];
@@ -84,6 +95,7 @@ static void buf_cell(struct cell *b, uint64_t c, uint64_t r, char ch, uint32_t f
     b[r * CELL_MAX_COLS + c].c = ch;
     b[r * CELL_MAX_COLS + c].fg = fg;
     b[r * CELL_MAX_COLS + c].bg = bg;
+    b[r * CELL_MAX_COLS + c].glyph = 0;
 }
 
 static void buf_text(struct cell *b, uint64_t c, uint64_t r, const char *s, uint32_t fg, uint32_t bg)
@@ -97,10 +109,25 @@ static void buf_text(struct cell *b, uint64_t c, uint64_t r, const char *s, uint
 
 static void buf_fill(struct cell *b, uint64_t c, uint64_t r, uint64_t w, uint64_t h, uint32_t bg)
 {
-    for (uint64_t y = r; y < r + h && y < rows; y++)
-        for (uint64_t x = c; x < c + w && x < cols; x++)
-            buf_cell(b, x, y, ' ', C_TEXT, bg);
+    for (uint64_t y = r; y < r + h && y < rows; y++) {
+        for (uint64_t x = c; x < c + w && x < cols; x++) {
+            struct cell *cell = &b[y * CELL_MAX_COLS + x];
+            cell->c = ' ';
+            cell->fg = C_TEXT;
+            cell->bg = bg;
+            /* Clearing the glyph pointer matters: compose() rebuilds the frame
+             * from scratch every pass, and a stale pointer here would make a
+             * previously-CJK cell keep painting its bitmap after a language
+             * switch back to ASCII. */
+            cell->glyph = 0;
+        }
+    }
 }
+
+/* Forward declaration: buf_panel draws its title through the CJK-aware path,
+ * but buf_ctext is defined further down. */
+static void buf_ctext(struct cell *b, uint64_t col, uint64_t row,
+                      const char *s, uint32_t fg, uint32_t bg);
 
 static void buf_panel(struct cell *b, struct panel p)
 {
@@ -119,8 +146,8 @@ static void buf_panel(struct cell *b, struct panel p)
         buf_cell(b, p.x, y, B_V, C_FRAME, C_PANEL);
         buf_cell(b, p.x + p.w - 1, y, B_V, C_FRAME, C_PANEL);
     }
-    /* [ title ] on the top edge */
-    buf_text(b, p.x + 2, p.y, p.title, C_ACCENT, C_PANEL);
+    /* [ title ] on the top edge - may contain CJK, so go through buf_ctext */
+    buf_ctext(b, p.x + 2, p.y, p.title, C_ACCENT, C_PANEL);
 }
 
 static void buf_ulong(struct cell *b, uint64_t c, uint64_t r, unsigned long v, uint32_t fg, uint32_t bg)
@@ -140,14 +167,105 @@ static void buf_pad2(struct cell *b, uint64_t c, uint64_t r, unsigned long v, ui
     buf_cell(b, c + 1, r, (char)('0' + v % 10), fg, bg);
 }
 
-/* ---- frame composition ------------------------------------------------ */
-
+/* ---- TUI state -------------------------------------------------------- */
 struct tui_state {
+    int lang;                /* 0 = English, 1 = Chinese (toggled with F2) */
     uint64_t ticks;          /* loop iterations, used for the idle clock */
     char line[96];           /* command line buffer */
     uint64_t line_len;
     const char *status;      /* transient message shown in the footer */
 };
+
+/* ---- localized labels (M5.3) -----------------------------------------
+ * Two parallel string tables: index 0 is English, 1 is Chinese. The TUI keeps
+ * the selected language in tui_state.lang and everything that renders text
+ * goes through L(), so a single flag flips the whole screen. */
+enum {
+    L_MEMORY, L_PLUGINS, L_TOTAL, L_USED, L_FREE, L_FRAMES,
+    L_NAME, L_VERSION, L_STATE, L_NO_PLUGINS, L_HINT1, L_HINT2,
+    L_CLOCK, L_HELP, L_LANG,
+    L_COUNT
+};
+
+static const char *const lbl_en[L_COUNT] = {
+    " Memory ", " Plugins ", "total  ", "used   ", "free   ", "frames ",
+    "name", "version", "state",
+    "no plugins installed", "search 'basalt plugin'", "on GitHub",
+    "clock ", "Esc/F10 exit | Enter run | F2 language", "EN"
+};
+
+static const char *const lbl_zh[L_COUNT] = {
+    " 内存 ", " 插件 ", "总量  ", "已用  ", "空闲  ", "帧数  ",
+    "名称", "版本", "状态",
+    "未安装插件", "在 GitHub 搜索", "basalt plugin",
+    "时间 ", "Esc/F10 退出 | Enter 执行 | F2 切换语言", "中"
+};
+
+static const char *L(const struct tui_state *st, int idx)
+{
+    return st->lang ? lbl_zh[idx] : lbl_en[idx];
+}
+
+/* Draw localized text that may contain CJK. Falls back to the ASCII buffer
+ * path when the string is pure ASCII, so the common case stays fast. */
+static void buf_ctext(struct cell *b, uint64_t col, uint64_t row,
+                      const char *s, uint32_t fg, uint32_t bg)
+{
+    uint64_t c = col;
+    const char *p = s;
+    int ascii_only = 1;
+    for (const char *q = s; *q; q++)
+        if ((unsigned char)*q >= 0x80) { ascii_only = 0; break; }
+
+    if (ascii_only) {
+        buf_text(b, col, row, s, fg, bg);
+        return;
+    }
+
+    /* CJK path: decode UTF-8 and emit either one cell or a 2-cell glyph. We
+     * cannot call cjk_text() directly here because that writes to the real
+     * framebuffer, and the TUI composes into a shadow buffer first. So this
+     * mirrors cjk_text()'s layout rules against the buffer. */
+    while (*p && c < cols) {
+        unsigned char c0 = (unsigned char)p[0];
+        uint32_t cp;
+        int extra;
+        if (c0 < 0x80) { cp = c0; extra = 0; }
+        else if ((c0 & 0xE0) == 0xC0) { cp = c0 & 0x1F; extra = 1; }
+        else if ((c0 & 0xF0) == 0xE0) { cp = c0 & 0x0F; extra = 2; }
+        else if ((c0 & 0xF8) == 0xF0) { cp = c0 & 0x07; extra = 3; }
+        else { p++; continue; }
+
+        int bad = 0;
+        for (int i = 1; i <= extra; i++)
+            if (((unsigned char)p[i] & 0xC0) != 0x80) { bad = 1; break; }
+        if (bad) { p++; continue; }
+        for (int i = 1; i <= extra; i++)
+            cp = (cp << 6) | ((unsigned char)p[i] & 0x3F);
+        p += extra + 1;
+
+        if (cp < 0x80) {
+            buf_cell(b, c, row, (char)cp, fg, bg);
+            c += 1;
+        } else {
+            if (c + 2 > cols) break;
+            /* Mark the two cells; the flush stage turns these into a glyph
+             * blit via fb_glyph16 (see tui_flush). */
+            const uint16_t *bmp = cjk_lookup_bmp(cp);
+            if (bmp) {
+                /* left cell carries the bitmap; the right cell is a filler so
+                 * the diff and the cursor arithmetic stay 1:1 with columns. */
+                buf_cell(b, c, row, CJK_GLYPH_CELL, fg, bg);
+                b[row * CELL_MAX_COLS + c].glyph = bmp;
+                buf_cell(b, c + 1, row, CJK_FILLER_CELL, fg, bg);
+            } else {
+                buf_cell(b, c, row, '[', fg, bg);
+                buf_cell(b, c + 1, row, ']', fg, bg);
+            }
+            c += 2;
+        }
+    }
+}
 
 static void compose(struct cell *b, const struct tui_state *st)
 {
@@ -161,11 +279,16 @@ static void compose(struct cell *b, const struct tui_state *st)
 
     /* "uptime" as a fake clock driven by loop ticks (no PIT programming yet) */
     const uint64_t t = st->ticks / 400;
-    const char *label = "clock ";
-    buf_text(b, cols > 30 ? cols - 20 : 1, 0, label, C_DIM, C_FRAME);
+    const char *label = L(st, L_CLOCK);
+    /* Label width differs per language ("clock " = 6 cells, "时间 " = 5),
+     * so derive the position from the right edge instead of a fixed offset. */
+    uint64_t label_w = cjk_width(label);
+    uint64_t clock_w = 8;                       /* HH:MM:SS */
+    uint64_t cx = (cols > label_w + clock_w + 2) ? (cols - label_w - clock_w - 2) : 1;
+    buf_ctext(b, cx, 0, label, C_DIM, C_FRAME);
+    cx += label_w;
     unsigned long hh = (unsigned long)((t / 3600) % 100), mm = (unsigned long)((t / 60) % 60),
                   ss = (unsigned long)(t % 60);
-    uint64_t cx = (cols > 30 ? cols - 20 : 1) + 6;
     buf_pad2(b, cx, 0, hh, C_DIM, C_FRAME);
     buf_cell(b, cx + 2, 0, ':', C_DIM, C_FRAME);
     buf_pad2(b, cx + 3, 0, mm, C_DIM, C_FRAME);
@@ -182,8 +305,8 @@ static void compose(struct cell *b, const struct tui_state *st)
     uint64_t body_h = rows - 3;           /* leave status bar + command line */
     uint64_t half = cols / 2;
 
-    struct panel mem = { 0, body_y, half, body_h, " Memory " };
-    struct panel plg = { half, body_y, cols - half, body_h, " Plugins " };
+    struct panel mem = { 0, body_y, half, body_h, L(st, L_MEMORY) };
+    struct panel plg = { half, body_y, cols - half, body_h, L(st, L_PLUGINS) };
     buf_panel(b, mem);
     buf_panel(b, plg);
 
@@ -198,15 +321,15 @@ static void compose(struct cell *b, const struct tui_state *st)
 
     uint64_t ix = mem.x + 2;
     uint64_t iy = mem.y + 2;
-    buf_text(b, ix, iy, "total  ", C_DIM, C_PANEL);
+    buf_ctext(b, ix, iy, L(st, L_TOTAL), C_DIM, C_PANEL);
     buf_ulong(b, ix + 7, iy, (unsigned long)total_mib, C_TEXT, C_PANEL);
     buf_text(b, ix + 7 + 5, iy, "MiB", C_DIM, C_PANEL);
 
-    buf_text(b, ix, iy + 2, "used   ", C_DIM, C_PANEL);
+    buf_ctext(b, ix, iy + 2, L(st, L_USED), C_DIM, C_PANEL);
     buf_ulong(b, ix + 7, iy + 2, (unsigned long)used_mib, C_TEXT, C_PANEL);
     buf_text(b, ix + 7 + 5, iy + 2, "MiB", C_DIM, C_PANEL);
 
-    buf_text(b, ix, iy + 3, "free   ", C_DIM, C_PANEL);
+    buf_ctext(b, ix, iy + 3, L(st, L_FREE), C_DIM, C_PANEL);
     buf_ulong(b, ix + 7, iy + 3, (unsigned long)free_mib, C_TEXT, C_PANEL);
     buf_text(b, ix + 7 + 5, iy + 3, "MiB", C_DIM, C_PANEL);
 
@@ -232,7 +355,7 @@ static void compose(struct cell *b, const struct tui_state *st)
         buf_cell(b, tc + whole_digits + 2, iy + 5, '%', C_DIM, C_PANEL);
     }
 
-    buf_text(b, ix, iy + 7, "frames ", C_DIM, C_PANEL);
+    buf_ctext(b, ix, iy + 7, L(st, L_FRAMES), C_DIM, C_PANEL);
     buf_ulong(b, ix + 7, iy + 7, (unsigned long)used, C_TEXT, C_PANEL);
     {
         /* put the slash and total after the digits of `used` */
@@ -246,13 +369,13 @@ static void compose(struct cell *b, const struct tui_state *st)
     uint64_t n = sh_plugins_count();
     uint64_t px = plg.x + 2, py = plg.y + 2;
     if (n == 0) {
-        buf_text(b, px, py, "no plugins installed", C_DIM, C_PANEL);
-        buf_text(b, px, py + 2, "search 'basalt plugin'", C_DIM, C_PANEL);
-        buf_text(b, px, py + 3, "on GitHub to find some", C_DIM, C_PANEL);
+        buf_ctext(b, px, py, L(st, L_NO_PLUGINS), C_DIM, C_PANEL);
+        buf_ctext(b, px, py + 2, L(st, L_HINT1), C_DIM, C_PANEL);
+        buf_ctext(b, px, py + 3, L(st, L_HINT2), C_DIM, C_PANEL);
     } else {
-        buf_text(b, px, py, "name", C_DIM, C_PANEL);
-        buf_text(b, px + 14, py, "version", C_DIM, C_PANEL);
-        buf_text(b, px + 24, py, "state", C_DIM, C_PANEL);
+        buf_ctext(b, px, py, L(st, L_NAME), C_DIM, C_PANEL);
+        buf_ctext(b, px + 14, py, L(st, L_VERSION), C_DIM, C_PANEL);
+        buf_ctext(b, px + 24, py, L(st, L_STATE), C_DIM, C_PANEL);
         for (uint64_t i = 0; i < n && py + 2 + i < plg.y + plg.h - 1; i++) {
             buf_text(b, px, py + 2 + i, sh_plugin_name(i), C_TEXT, C_PANEL);
             buf_text(b, px + 14, py + 2 + i, tui_plugin_version(i), C_DIM, C_PANEL);
@@ -273,9 +396,8 @@ static void compose(struct cell *b, const struct tui_state *st)
     for (uint64_t i = 0; i < st->line_len && 3 + i < cols; i++)
         buf_cell(b, 3 + i, cy, st->line[i], C_TEXT, C_PANEL);
 
-    const char *hint = st->status ? st->status
-                                  : "Esc/F10 exit | Enter run | Tab focus | type a shell command";
-    buf_text(b, 1, cy + 1, hint, st->status ? C_WARN : C_DIM, C_PANEL);
+    const char *hint = st->status ? st->status : L(st, L_HELP);
+    buf_ctext(b, 1, cy + 1, hint, st->status ? C_WARN : C_DIM, C_PANEL);
 }
 
 /* Push only the cells that differ from what is already on screen. */
@@ -285,8 +407,22 @@ static void flush(void)
         for (uint64_t c = 0; c < cols; c++) {
             struct cell *n = &frame[r * CELL_MAX_COLS + c];
             struct cell *o = &shadow[r * CELL_MAX_COLS + c];
-            if (n->c != o->c || n->fg != o->fg || n->bg != o->bg) {
-                hw_cell(c, r, n->c, n->fg, n->bg);
+
+            /* A CJK left cell carries a glyph pointer, so it must be compared
+             * and redrawn as a glyph rather than as a character. */
+            if (n->glyph != o->glyph ||
+                n->c != o->c || n->fg != o->fg || n->bg != o->bg) {
+                if (n->glyph != 0) {
+                    hw_glyph16(c, r, n->glyph, n->fg, n->bg);
+                } else {
+                    /* Ordinary cell. This also covers CJK_FILLER_CELL and the
+                     * case where a glyph *was* here last frame: painting a
+                     * space with the panel background erases the right half of
+                     * the old 16x16 glyph. Skipping fillers is what made the
+                     * Chinese text ghost through after switching to English. */
+                    hw_cell(c, r, n->c == CJK_FILLER_CELL ? ' ' : n->c,
+                            n->fg, n->bg);
+                }
                 *o = *n;
             }
         }
@@ -318,6 +454,7 @@ int tui_run(void)
     }
 
     struct tui_state st;
+    st.lang = 1;          /* Chinese by default (M5.3) */
     st.ticks = 0;
     st.line_len = 0;
     st.line[0] = 0;
@@ -339,6 +476,12 @@ int tui_run(void)
 
         if (k == 27 || k == KBD_KEY_F10)
             break;
+
+        if (k == KBD_KEY_F2) {       /* toggle language */
+            st.lang = !st.lang;
+            st.status = 0;
+            continue;
+        }
 
         if (k == '\n') {
             /* Minimal built-ins; anything else is echoed as "unknown" so the

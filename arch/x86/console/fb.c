@@ -163,6 +163,33 @@ void fb_cell(uint64_t col, uint64_t row, char c, uint32_t fg, uint32_t bg)
     }
 }
 
+/*
+ * Draw a 16x16 bitmap glyph occupying two adjacent 8-wide character cells.
+ * `rows16` holds 16 rows with MSB = leftmost pixel, matching the layout that
+ * tools/genfont_cjk.py emits.
+ */
+void fb_glyph16(uint64_t col, uint64_t row, const uint16_t *rows16,
+                uint32_t fg, uint32_t bg)
+{
+    if (!fb_active || rows16 == 0) return;
+    uint64_t cols = fb_width / GLYPH_W;
+    uint64_t rows = fb_height / GLYPH_H;
+    if (col + 1 >= cols || row >= rows) return;
+
+    uint64_t px = col * GLYPH_W;
+    uint64_t py = row * GLYPH_H;
+    fg &= 0x00ffffffu;
+    bg &= 0x00ffffffu;
+
+    for (int r = 0; r < 16; r++) {
+        uint16_t bits = rows16[r];
+        volatile uint32_t *line =
+            (volatile uint32_t *)((volatile uint8_t *)fb_base + (py + r) * fb_pitch);
+        for (int x = 0; x < 16; x++)
+            line[px + x] = (bits & (0x8000u >> x)) ? fg : bg;
+    }
+}
+
 void fb_fill(uint64_t col, uint64_t row, uint64_t w, uint64_t h, uint32_t bg)
 {
     if (!fb_active) return;

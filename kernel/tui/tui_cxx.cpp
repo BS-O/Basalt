@@ -15,6 +15,7 @@
 extern "C" {
 void fb_cell(uint64_t col, uint64_t row, char c, uint32_t fg, uint32_t bg);
 void fb_fill(uint64_t col, uint64_t row, uint64_t w, uint64_t h, uint32_t bg);
+void fb_glyph16(uint64_t col, uint64_t row, const uint16_t *rows16, uint32_t fg, uint32_t bg);
 uint64_t fb_columns(void);
 uint64_t fb_rows(void);
 void fb_goto(uint64_t col, uint64_t row);
@@ -32,6 +33,12 @@ void hw_cell(uint64_t col, uint64_t row, char c, uint32_t fg, uint32_t bg)
 void hw_fill(uint64_t col, uint64_t row, uint64_t w, uint64_t h, uint32_t bg)
 {
     fb_fill(col, row, w, h, bg);
+}
+
+void hw_glyph16(uint64_t col, uint64_t row, const uint16_t *rows16,
+                uint32_t fg, uint32_t bg)
+{
+    fb_glyph16(col, row, rows16, fg, bg);
 }
 
 uint64_t hw_cols(void) { return fb_columns(); }

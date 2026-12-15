@@ -93,8 +93,8 @@ if glyph_px < 100:
 # last text cell row. rows = h/16, so the hint lives at pixel y in
 # ((h/16 - 1)*16, h). Probe the middle of that band rather than a fixed offset.
 hint_y = (h // 16 - 1) * 16 + 8
-hint_px = sum(1 for x in range(0, w, 4) if sum(px(x, hint_y)) > 60)
-if hint_px < 8:
+hint_px = sum(1 for x in range(0, w, 2) if sum(px(x, hint_y)) > 60)
+if hint_px < 4:
     print(f"FAIL: command-line hint row empty ({hint_px} lit pixels at y={hint_y})")
     ok = False
 

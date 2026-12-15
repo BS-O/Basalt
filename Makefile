@@ -24,7 +24,7 @@ KCFLAGS  := -ffreestanding -fno-builtin -fno-pic -fno-pie -fno-stack-protector \
             -fno-asynchronous-unwind-tables -fno-plt \
             -mno-red-zone -mno-mmx -mno-sse -mno-80387 -mgeneral-regs-only \
             -mcmodel=kernel $(MARCH) -Ithird_party/limine -Ithird_party/terminus \
-            -Iarch/x86 -Ikernel -Ilib/kstd \
+            -Iarch/x86 -Ikernel -Ilib/kstd -Ithird_party/basalt_font \
             $(WARN) -O2 -g -MMD -MP
 CFLAGS   := $(KCFLAGS) -std=gnu11
 CXXFLAGS := $(KCFLAGS) -std=gnu++17 -fno-exceptions -fno-rtti -fno-use-cxa-atexit
@@ -68,6 +68,7 @@ OBJS := \
 	$(BUILD)/ata.o \
 	$(BUILD)/tui.o \
 	$(BUILD)/tui_cxx.o \
+	$(BUILD)/cjk.o \
 	$(BUILD)/marketplace.o \
 	$(BUILD)/installer.o \
 	$(BUILD)/installer_cxx.o \
