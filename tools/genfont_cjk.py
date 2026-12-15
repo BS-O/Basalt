@@ -86,10 +86,10 @@ def render(font_path, threshold):
     for hi, lo, ch in chars:
         img = Image.new("L", (CELL, CELL), 0)
         d = ImageDraw.Draw(img)
-        # Centre the 14 px glyph in the 16 px cell: one pixel of headroom top
-        # and bottom, so neither edge gets clipped.
+        # Centre the 14 px glyph in the 16 px cell. y=0 puts the ink one pixel
+        # higher than y=1, which lines the hanzi up with the Latin cap height.
         try:
-            d.text((0, 1), ch, font=font, fill=255)
+            d.text((0, 0), ch, font=font, fill=255)
         except Exception:
             continue
         px = img.load()
