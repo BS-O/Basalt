@@ -71,19 +71,62 @@ void view_compose(struct tui_canvas *cv)
         while (*eol && *eol != '\n') eol++;
 
         if (line >= top_line) {
+            /* Render this line starting at left_col display cells. Note that
+             * left_col counts cells, not bytes, so UTF-8 text stays aligned. */
             const char *q = s;
-            int skip = left_col;
-            while (skip-- > 0 && q < eol) q++;
             uint64_t col = x + 2;
             uint64_t limit = x + 2 + inner_w;
+
+            /* skip left_col cells */
+            uint64_t skipped = 0;
+            while (q < eol && skipped < (uint64_t)left_col) {
+                unsigned char c0 = (unsigned char)*q;
+                int adv = 1;
+                if ((c0 & 0xE0) == 0xC0) adv = 2;
+                else if ((c0 & 0xF0) == 0xE0) adv = 3;
+                else if ((c0 & 0xF8) == 0xF0) adv = 4;
+                if (c0 < 0x80) {
+                    skipped += 1;              /* one cell */
+                } else {
+                    skipped += 2;              /* hanzi: two cells */
+                }
+                q += adv;
+                if (q > eol)
+                    q = eol;
+            }
+
             while (q < eol && col < limit) {
-                char ch = *q++;
-                if (ch == '\t') {
+                unsigned char c0 = (unsigned char)*q;
+
+                if (c0 == '\t') {
                     for (int i = 0; i < 4 && col < limit; i++)
                         tui_put(cv, col++, y + 2 + drawn, ' ', TC_TEXT, TC_PANEL);
-                } else {
-                    tui_put(cv, col++, y + 2 + drawn, ch, TC_TEXT, TC_PANEL);
+                    q++;
+                    continue;
                 }
+
+                if (c0 < 0x80) {
+                    tui_put(cv, col++, y + 2 + drawn, (char)c0, TC_TEXT, TC_PANEL);
+                    q++;
+                    continue;
+                }
+
+                /* Multi-byte: hand one whole sequence to tui_ctext, which
+                 * writes the two cells and the glyph pointer. */
+                int adv;
+                if ((c0 & 0xE0) == 0xC0) adv = 2;
+                else if ((c0 & 0xF0) == 0xE0) adv = 3;
+                else if ((c0 & 0xF8) == 0xF0) adv = 4;
+                else { q++; continue; }
+                if (q + adv > eol) break;
+
+                char seq[5];
+                for (int i = 0; i < adv; i++)
+                    seq[i] = q[i];
+                seq[adv] = 0;
+                tui_ctext(cv, col, y + 2 + drawn, seq, TC_TEXT, TC_PANEL);
+                col += 2;
+                q += adv;
             }
             drawn++;
         }
@@ -143,7 +186,7 @@ void view_enter(void)
     if (req >= 0)
         view_open(req);
     else if (file_idx < 0)
-        view_open(vfs_find("/etc/motd"));
+        view_open(vfs_find("/etc/motd-zh"));
 }
 
 static const struct tui_app view_app = {

@@ -119,6 +119,16 @@ void vfs_init(void)
                      "or F1..F5 inside the TUI to switch apps.\n", 0);
     add("/etc/readme", "BasaltCore is the kernel core of the Basalt project.\n"
                        "Plugins extend it at runtime (BSPL format).\n", 0);
+    /* Chinese entries exist so the viewer's UTF-8 path is exercised by real
+     * content rather than only by UI labels. */
+    add("/etc/motd-zh", "欢迎使用 BasaltCore。\n"
+                        "玄武岩——地壳之下最坚实的那层石头。\n"
+                        "\n"
+                        "在 bsh 里输入 help 查看命令，\n"
+                        "输入 tui 进入全屏界面。\n"
+                        "界面中按 F1 总览、F3 系统监视、F4 文件管理器，\n"
+                        "F5 文本查看、F6 计算器、F7 设置。\n"
+                        "按 F2 可在中文与英文之间切换。\n", 0);
     add("/proc/meminfo", meminfo_buf, 0);
     add("/proc/plugins", plugins_buf, 0);
     add("/proc/cmdline", "bochs_drm.modeset=0 console=ttyS0\n", 0);

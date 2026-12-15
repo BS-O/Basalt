@@ -9,7 +9,7 @@
 set -uo pipefail
 cd /mnt/d/Basalt
 
-export BOOT_WAIT="${BOOT_WAIT:-45}"
+export BOOT_WAIT="${BOOT_WAIT:-50}"
 
 fail=0
 declare -a failed=()

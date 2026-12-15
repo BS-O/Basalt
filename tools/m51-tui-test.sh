@@ -17,7 +17,7 @@ SHOT=build/m51-tui.ppm
 rm -f "$LOG" "$SHOT"
 
 {
-    sleep 32
+    sleep "${BOOT_WAIT:-32}"
     echo "sendkey t"; sleep 0.4
     echo "sendkey u"; sleep 0.4
     echo "sendkey i"; sleep 0.4

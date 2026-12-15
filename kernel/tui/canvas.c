@@ -70,7 +70,7 @@ void tui_ctext(struct tui_canvas *cv, uint64_t x, uint64_t y, const char *s,
             cp = (cp << 6) | ((unsigned char)s[i] & 0x3F);
         s += extra + 1;
 
-        const uint16_t *bmp = cjk_lookup_bmp(cp);
+        const uint16_t *bmp = cjk_lookup_bmp(cjk_alias(cp));
         if (bmp != 0 && x + 1 < cv->cols) {
             struct tui_cell *left = at(cv, x, y);
             struct tui_cell *right = at(cv, x + 1, y);

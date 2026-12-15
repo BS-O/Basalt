@@ -22,10 +22,32 @@ void hw_glyph16(uint64_t col, uint64_t row, const uint16_t *rows16,
 #define CJK_MULTIBYTE_MIN 0x80
 
 /* ---- glyph lookup ----------------------------------------------------- */
+/* Glyph lookup with aliases.
+ *
+ * GB2312 has no code point for a few Unicode punctuation marks that modern
+ * text uses freely, so they would render as '?'. The *glyphs* do exist in the
+ * font under their full-width GB2312 equivalents, so map the codepoints before
+ * searching. Verified present in the generated table:
+ *   U+2015 HORIZONTAL BAR   (the GB2312 full-width dash)
+ *   U+FF0E FULLWIDTH FULL STOP (closest stand-in for a middle dot)
+ */
+static uint32_t alias(uint32_t cp)
+{
+    switch (cp) {
+    case 0x2014: return 0x2015;   /* em dash     -> full-width dash */
+    case 0x2013: return 0x2015;   /* en dash     -> full-width dash */
+    case 0x00B7: return 0xFF0E;   /* middle dot  -> full-width dot   */
+    case 0x2022: return 0xFF0E;   /* bullet      -> full-width dot   */
+    default:     return cp;
+    }
+}
+
 static const uint16_t *lookup(uint32_t cp)
 {
     if (cp < CJK_MULTIBYTE_MIN || cp > 0xFFFF)
         return 0;
+
+    cp = alias(cp);
 
     int lo = 0, hi = CJK_GLYPH_COUNT - 1;
     while (lo <= hi) {
@@ -54,6 +76,7 @@ uint32_t cjk_glyph_count(void) { return CJK_GLYPH_COUNT; }
 /* Exposed for the TUI shadow buffer, which defers the actual blit to its
  * flush stage and therefore needs the raw 16x16 rows. */
 const uint16_t *cjk_lookup_bmp(uint32_t cp) { return lookup(cp); }
+uint32_t cjk_alias(uint32_t cp) { return alias(cp); }
 
 /* ---- UTF-8 decoding --------------------------------------------------- */
 static uint32_t utf8_next(const char **p)

@@ -56,7 +56,10 @@ void settings_compose(struct tui_canvas *cv)
             val = T(4, 4);          /* only the dark theme exists so far */
         else if (i == 2)
             val = T(6, 6);
-        tui_text(cv, rx + 20, row, val, TC_OK, bg);
+        /* The value column can hold hanzi (深色, 系统监视), so it must go
+         * through the CJK-aware path. Using tui_text() here rendered every
+         * non-ASCII value as '?'. */
+        tui_ctext(cv, rx + 20, row, val, TC_OK, bg);
     }
 
     tui_ctext(cv, rx, y + h - 2, T(7, 7), TC_DIM, TC_PANEL);

@@ -29,6 +29,11 @@ uint32_t cjk_glyph_count(void);
  * shadow buffer needs these so it can defer the blit to its flush stage. */
 const uint16_t *cjk_lookup_bmp(uint32_t cp);
 
+/* Map a Unicode codepoint to the one the font actually stores (GB2312 has no
+ * em dash or middle dot, for example). Returns the input unchanged when no
+ * alias applies. */
+uint32_t cjk_alias(uint32_t cp);
+
 #ifdef __cplusplus
 }
 #endif
