@@ -79,7 +79,17 @@ mk() { MTOOLS_SKIP_CHECK=1 "$@"; }
 # Everything goes in the root: mcopy into a subdirectory proved unreliable
 # here, and Limine searches both the root and /boot anyway.
 mk mcopy -i "$IMG@@$OFFSET_BYTES" third_party/limine/limine-bios.sys ::/limine-bios.sys
-mk mcopy -i "$IMG@@$OFFSET_BYTES" build/basalt.elf ::/BASALT.ELF
+# Only the boot region of this image is used (the installer embeds LBA 0..63),
+# so the kernel placed here is irrelevant. A placeholder keeps the build from
+# depending on build/basalt.elf, which would be circular.
+if [ -f build/basalt.elf ]; then
+    KERNEL_SRC=build/basalt.elf
+else
+    KERNEL_SRC=$(mktemp)
+    printf "\\177ELF placeholder" > "$KERNEL_SRC"
+fi
+mk mcopy -i "$IMG@@$OFFSET_BYTES" "$KERNEL_SRC" ::/BASALT.ELF
+[ "$KERNEL_SRC" = build/basalt.elf ] || rm -f "$KERNEL_SRC"
 
 # Post-9.x syntax: "/name" opens an entry, keys are PROTOCOL and PATH.
 # Copy the syntax that the working ISO uses: lowercase keys followed by a

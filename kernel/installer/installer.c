@@ -32,8 +32,6 @@ extern const unsigned char limine_boot_region[];
 extern const uint32_t limine_boot_region_len;
 extern const unsigned char limine_stage3_blob[];
 extern const uint32_t limine_stage3_blob_len;
-extern const unsigned char basalt_kernel_elf[];
-extern const uint32_t basalt_kernel_elf_len;
 
 /* ---- C-ABI bridges (installer_cxx.cpp) -------------------------------- */
 void  ins_clear(uint32_t fg, uint32_t bg);
@@ -296,12 +294,14 @@ int installer_run(void)
     int sel = screen_target(ndrives, drives);
     if (sel < 0) return -1;
 
-    /* The kernel to install is the ELF *file* embedded at build time. The
-     * running image (__kernel_start..__kernel_end) is not an ELF file - it
-     * starts at the boot stub - so writing it would produce a disk that
-     * Limine cannot load. */
-    const uint8_t *kernel = basalt_kernel_elf;
-    uint32_t kernel_len = basalt_kernel_elf_len;
+    /* The kernel to install must be the ELF *file*, not the running image:
+     * __kernel_start begins at the boot stub (0xfa = cli), which Limine cannot
+     * load. The installer therefore reads the ELF back from the medium it
+     * booted from - see kernel_elf_from_medium(). */
+    const uint8_t *kernel = kernel_elf_from_medium();
+    uint32_t kernel_len = kernel_elf_size();
+    if (kernel == 0 || kernel_len == 0)
+        return -1;
 
     if (!screen_confirm(&drives[sel], kernel_len))
         return -1;
@@ -379,7 +379,11 @@ int installer_run(void)
             "    protocol: limine\n"
             "    path: boot():/BASALT.ELF\n"
             "    resolution: 1024x768x32\n";
-        static const char conf83[11] = { 'L','I','M','I','N','E',' ',' ','C','O','N' };
+        /* The 8.3 alias must be the one that actually corresponds to the long
+         * name - "limine.conf" -> LIMINE~1.CON, not LIMINE  CON. The LFN
+         * entry's checksum is computed from the short name, so a mismatch
+         * makes the pair invalid and the name unreachable. */
+        static const char conf83[11] = { 'L','I','M','I','N','E','~','1','C','O','N' };
         uint32_t n = (uint32_t)sizeof(conf) - 1;
         if (fat_add_file_long(&fb, "limine.conf", conf83,
                               (const uint8_t *)conf, n) != 0)

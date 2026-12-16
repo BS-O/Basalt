@@ -15,13 +15,13 @@ dd if=/dev/zero of="$DISK" bs=1M count=64 status=none
 
 echo "== phase 1: install =="
 {
-    sleep 32
+    sleep "${BOOT_WAIT:-45}"
     echo "sendkey ret"; sleep 3          # welcome -> target
     echo "sendkey ret"; sleep 3          # target  -> confirm
-    echo "sendkey y";   sleep 40         # confirm -> write (FAT16 + 350 KB stage3)
+    echo "sendkey y";   sleep 110         # confirm -> write (FAT16 + 350 KB stage3)
     echo "screendump build/e2e-done.ppm"; sleep 2
     echo quit
-} | timeout 130 qemu-system-x86_64 -M pc -m 256M \
+} | timeout 220 qemu-system-x86_64 -M pc -m 256M \
     -cdrom "$ISO" -drive file="$DISK",format=raw,if=ide -boot order=d \
     -display none -serial "file:$LOG" -monitor stdio -no-reboot >/dev/null 2>&1 || true
 

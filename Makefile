@@ -81,6 +81,7 @@ OBJS := \
 	$(BUILD)/limine_blobs.o \
 	$(BUILD)/installer.o \
 	$(BUILD)/fat16.o \
+	$(BUILD)/kernel_elf.o \
 	$(BUILD)/installer_cxx.o \
 	$(BUILD)/kmain.o
 
@@ -115,7 +116,7 @@ $(BUILD)/%.o: %.S | $(BUILD)
 
 # Limine BIOS stages embedded for the in-kernel installer (M5.3). The blob is
 # generated, not checked in: it is ~2 MB of hex derived from gardua/limine.
-$(BUILD)/limine_blobs.c: tools/embed_limine.py third_party/limine/limine-bios-hdd.h \
+$(BUILD)/limine_blobs.c: tools/embed_limine.py tools/mkdisk.sh \
                          third_party/limine/limine-bios.sys | $(BUILD)
 	python3 tools/embed_limine.py $@
 
@@ -154,11 +155,21 @@ check-ata:
 check-installer:
 	bash tools/m52-installer-test.sh
 
-$(ISO): $(KERNEL) $(LIMINE) limine.conf $(PLUGIN) $(BUILD)/marketplace.o | $(BUILD)/plugins
+$(ISO): $(KERNEL) $(LIMINE) $(PLUGIN) $(BUILD)/marketplace.o $(EXTRA_DEPS) | $(BUILD)/plugins
 	rm -rf $(ISOROOT)
 	mkdir -p $(ISOROOT)/boot/limine $(ISOROOT)/boot/plugins
+ifeq ($(INSTALLER),1)
+	# Installer variant: the entry point is the wizard, and the kernel it
+	# should install rides along as a second module. Without this the installer
+	# would copy itself to the target disk, which then boots straight back into
+	# the wizard.
+	cp $(KERNEL) $(ISOROOT)/boot/basalt-install.elf
+	cp build/basalt.elf $(ISOROOT)/boot/basalt.elf
+	cp limine-installer.conf $(ISOROOT)/boot/limine/limine.conf
+else
 	cp $(KERNEL) $(ISOROOT)/boot/basalt.elf
 	cp limine.conf $(ISOROOT)/boot/limine/limine.conf
+endif
 	cp third_party/limine/limine-bios-cd.bin third_party/limine/limine-bios.sys \
 	   third_party/limine/limine-uefi-cd.bin $(ISOROOT)/boot/limine/
 	cp $(PLUGIN) $(ISOROOT)/boot/plugins/hello.bpl

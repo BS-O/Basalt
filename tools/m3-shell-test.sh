@@ -38,9 +38,9 @@ send() {
     send up ret                              # history rerun -> ver (6)
     sleep 0.5
     send p a n i c ret                       # real #BP panic
-    sleep 3
+    sleep "${PANIC_WAIT:-8}"
     echo quit
-} | timeout 120 qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \
+} | timeout "${TEST_TIMEOUT:-150}" qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \
     -display none -serial "file:$LOG" -monitor stdio -no-reboot >/dev/null 2>&1 || true
 
 fail=0

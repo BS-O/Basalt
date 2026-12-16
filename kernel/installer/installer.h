@@ -27,6 +27,11 @@ int installer_run(void);
 const uint8_t *ins_payload_begin(void);
 uint32_t ins_payload_size(void);
 
+/* The kernel as an ELF *file*, from the boot medium. Returns NULL when the
+ * bootloader did not provide it. */
+const uint8_t *kernel_elf_from_medium(void);
+uint32_t kernel_elf_size(void);
+
 #ifdef __cplusplus
 }
 #endif
