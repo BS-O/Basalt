@@ -13,7 +13,7 @@ pair_en: /PROJECT-GUIDE/en/
 
 | | |
 |---|---|
-| 文档版本 | **v3.0（随 M5.1 更新，2026-12）** |
+| 文档版本 | **v3.3（随 M5.3 更新，2026-12）** |
 | 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录 ADR-001~010） |
 | 快速链接 | GitHub：<https://github.com/BS-O/Basalt> · 站点：<https://basalt.bsct.top/> |
 
@@ -34,7 +34,9 @@ Basalt（玄武岩——地壳之下最坚实的那层石头）是一个**自研
 | M3 | 0.3.0 | 行编辑与键盘体验（方向键/Home/End/Delete、Ctrl 快捷键、历史、Tab 补全、颜色） |
 | M4 | 0.4.0 | 插件市场索引（`market` 命令）、shell 命令表重构 |
 | M5 | 0.5.0 | `tui` 命令（**当时仅切换提示符**）、`make img` 磁盘镜像 |
-| **M5.1** | **0.5.1** | **真·全屏 TUI**（影子缓冲 + 面板 + 非阻塞事件循环）、`check-all.sh` 修复 |
+| M5.1 | 0.5.1 | 真·全屏 TUI（影子缓冲 + 面板 + 非阻塞事件循环） |
+| M5.2 | 0.5.2 | ATA PIO 驱动（读/写/IDENTIFY）、蓝底白字安装器向导 |
+| **M5.3** | **0.5.3** | **GB2312 中文字库（7442 字形）+ TUI 中文化 + 五个 TUI 应用（top/fm/view/calc/settings）+ `lang` 全局语言命令 + 磁盘可引导安装器（内核内写 FAT16）** |
 
 > ⚠️ M5 的 `tui` 只是把提示符换成 `tui# `，**不是文本界面**；M5.1 才在 `kernel/tui/` 里实现真正的全屏 UI。读历史提交时注意这个区别。
 

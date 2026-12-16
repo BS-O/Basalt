@@ -15,7 +15,7 @@ pair_zh: /PROJECT-GUIDE/
 
 | | |
 |---|---|
-| Doc version | **v3.0 (M5.1, mirrors the Chinese guide)** |
+| Doc version | **v3.3 (M5.3, mirrors the Chinese guide)** |
 | Upstream docs | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md) · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md) · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr) |
 | Quick links | GitHub: <https://github.com/BS-O/Basalt> · this page online: the site above |
 
