@@ -78,7 +78,9 @@ OBJS := \
 	$(BUILD)/app_settings.o \
 	$(BUILD)/marketplace.o \
 	$(BUILD)/lang.o \
+	$(BUILD)/limine_blobs.o \
 	$(BUILD)/installer.o \
+	$(BUILD)/fat16.o \
 	$(BUILD)/installer_cxx.o \
 	$(BUILD)/kmain.o
 
@@ -110,6 +112,15 @@ $(BUILD)/%.o: %.cpp | $(BUILD)
 
 $(BUILD)/%.o: %.S | $(BUILD)
 	$(CC) $(ASFLAGS) -c $< -o $@
+
+# Limine BIOS stages embedded for the in-kernel installer (M5.3). The blob is
+# generated, not checked in: it is ~2 MB of hex derived from gardua/limine.
+$(BUILD)/limine_blobs.c: tools/embed_limine.py third_party/limine/limine-bios-hdd.h \
+                         third_party/limine/limine-bios.sys | $(BUILD)
+	python3 tools/embed_limine.py $@
+
+$(BUILD)/limine_blobs.o: $(BUILD)/limine_blobs.c | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/fb.o: $(FONT)
 

@@ -21,10 +21,19 @@
  * written and verified, and booting from it directly is not yet supported.
  */
 #include "installer.h"
+#include "fat16.h"
 #include "io/kbd.h"
 #include "block/ata.h"
 #include "tui/tui.h"
 #include <stdint.h>
+
+/* ---- embedded Limine stages (build/limine_blobs.c) --------------------- */
+extern const unsigned char limine_boot_region[];
+extern const uint32_t limine_boot_region_len;
+extern const unsigned char limine_stage3_blob[];
+extern const uint32_t limine_stage3_blob_len;
+extern const unsigned char basalt_kernel_elf[];
+extern const uint32_t basalt_kernel_elf_len;
 
 /* ---- C-ABI bridges (installer_cxx.cpp) -------------------------------- */
 void  ins_clear(uint32_t fg, uint32_t bg);
@@ -287,29 +296,122 @@ int installer_run(void)
     int sel = screen_target(ndrives, drives);
     if (sel < 0) return -1;
 
-    const uint8_t *payload = ins_payload_begin();
-    uint32_t payload_len = (uint32_t)ins_payload_size();
+    /* The kernel to install is the ELF *file* embedded at build time. The
+     * running image (__kernel_start..__kernel_end) is not an ELF file - it
+     * starts at the boot stub - so writing it would produce a disk that
+     * Limine cannot load. */
+    const uint8_t *kernel = basalt_kernel_elf;
+    uint32_t kernel_len = basalt_kernel_elf_len;
 
-    if (!screen_confirm(&drives[sel], payload_len))
+    if (!screen_confirm(&drives[sel], kernel_len))
         return -1;
 
     frame("Installing", "4/4");
     centered(4, "Do not power off.", I_FG);
 
-    uint32_t sectors = (payload_len + SECTOR - 1) / SECTOR;
-    int ok = (write_payload(sel, payload, 0, payload_len, "kernel image") == 0);
+    /* ---- real install: format FAT16, write Limine stages, copy the kernel ----
+     *
+     * Order matters. The MBR and BPB go down first, then stage 2, then the
+     * files. limine-bios.sys must be called exactly that (long name not
+     * required: the 8.3 short name below is what its FAT driver matches), and
+     * limine.conf must use the "key: value" syntax.
+     */
+    static struct fat_builder fb;
+    int ok = 1;
 
-    /* Read the first sector back and compare, so "verified" means verified. */
+    progress_bar(8, 0, 100, "formatting volume");
+    if (fat_format(&fb, sel, drives[sel].sectors) != 0)
+        ok = 0;
+
+    /* stage 1 + stage 2 blob at LBA 0. Writing the whole 26 KiB blob puts
+     * stage 2 at LBA 8, which is where stage 1 expects it.
+     *
+     * IMPORTANT: the blob's first sector is Limine's own boot record, which
+     * overwrites both the MBR partition table (at 0x1BE) and the FAT BPB. So
+     * the partition table and the BPB have to be re-applied afterwards; doing
+     * it the other way round leaves a device with no partitions at all, which
+     * is exactly what a first attempt produced. */
+    if (ok) {
+        progress_bar(8, 20, 100, "writing boot records");
+        uint32_t region_sectors = limine_boot_region_len / SECTOR;
+        if (write_payload(sel, limine_boot_region, 0, region_sectors * SECTOR,
+                          "boot records") != 0)
+            ok = 0;
+    }
+
+    /* re-apply the partition table and the BPB on top of the blob */
+    if (ok) {
+        progress_bar(8, 30, 100, "restoring partition table");
+        if (fat_rewrite_headers(&fb) != 0)
+            ok = 0;
+    }
+
+    /* stage 3 as a file: Limine's BIOS loader searches the root for
+     * "limine-bios.sys"; the 8.3 alias for that is LIMINE-BI.SYS. */
+    if (ok) {
+        progress_bar(8, 35, 100, "writing stage 3");
+        /* "limine-bios.sys" in 8.3 form is LIMINE~1.SYS. That tilde form is
+         * what DOS/Windows generate for a long name, and it is what Limine's
+         * FAT driver compares against. A literal LIMINE-B.SYS looks plausible
+         * but does not match, and the boot then stops at "Stage 3 not found". */
+        static const char name83[11] = { 'L','I','M','I','N','E','~','1','S','Y','S' };
+        if (fat_add_file_long(&fb, "limine-bios.sys", name83,
+                              limine_stage3_blob,
+                              limine_stage3_blob_len) != 0)
+            ok = 0;
+    }
+
+    /* the kernel, straight from our own image */
+    if (ok) {
+        progress_bar(8, 60, 100, "copying kernel");
+        static const char kern83[11] = { 'B','A','S','A','L','T',' ',' ','E','L','F' };
+        if (fat_add_file(&fb, kern83, kernel, kernel_len) != 0)
+            ok = 0;
+    }
+
+    /* limine.conf, using the syntax that the ISO build proved works */
+    if (ok) {
+        progress_bar(8, 85, 100, "writing limine.conf");
+        static const char conf[] =
+            "timeout: 3\n"
+            "\n"
+            "/BasaltCore\n"
+            "    protocol: limine\n"
+            "    path: boot():/BASALT.ELF\n"
+            "    resolution: 1024x768x32\n";
+        static const char conf83[11] = { 'L','I','M','I','N','E',' ',' ','C','O','N' };
+        uint32_t n = (uint32_t)sizeof(conf) - 1;
+        if (fat_add_file_long(&fb, "limine.conf", conf83,
+                              (const uint8_t *)conf, n) != 0)
+            ok = 0;
+    }
+
+    if (ok && fat_finish(&fb) != 0)
+        ok = 0;
+
+    progress_bar(8, 100, 100, "done");
+
+    /* Verify the MBR signature and the BPB's hidden-sectors field: those two
+     * are what silently break the boot when wrong. */
     if (ok) {
         static uint8_t back[SECTOR];
-        if (ata_read(sel, 0, 1, back) != 0) ok = 0;
+        if (ata_read(sel, 0, 1, back) != 0)
+            ok = 0;
+        else if (back[510] != 0x55 || back[511] != 0xAA)
+            ok = 0;
+        else if (ata_read(sel, FAT_PART_LBA, 1, back) != 0)
+            ok = 0;
         else {
-            for (uint32_t i = 0; i < SECTOR && i < payload_len; i++)
-                if (back[i] != payload[i]) { ok = 0; break; }
+            /* BPB 0x1C = hidden sectors; stage 2 needs it to equal the
+             * partition start. */
+            uint32_t hidden = (uint32_t)back[28] | ((uint32_t)back[29] << 8) |
+                              ((uint32_t)back[30] << 16) | ((uint32_t)back[31] << 24);
+            if (hidden != FAT_PART_LBA)
+                ok = 0;
         }
     }
 
-    screen_done(ok, sel, sectors);
+    screen_done(ok, sel, (kernel_len + SECTOR - 1) / SECTOR);
     (void)kbd_getchar();
     return ok ? 0 : -1;
 }
