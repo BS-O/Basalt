@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M5.3 TUI apps: enter the TUI and screendump each app.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/app-*.ppm build/app-tui.log
 

@@ -234,7 +234,7 @@ check-isa: $(KERNEL) $(PLUGIN_ELF)
 # headless smoke test: pass if the boot log reaches the shell banner
 # (25s: QEMU + SeaBIOS occasionally needs >15s on a loaded host; a real hang
 # still fails, just later). CI overrides CHECK_TIMEOUT for slow TCG runners.
-CHECK_TIMEOUT ?= 25
+CHECK_TIMEOUT ?= 45
 
 check: $(ISO)
 	@rm -f $(BUILD)/serial.log

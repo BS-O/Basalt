@@ -2,7 +2,7 @@
 # M5.3 `lang` command test: display the switch panel, set a language, and
 # confirm the setting survives into the TUI.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 LOG=build/lang-test.log
 rm -f "$LOG" build/lang-*.ppm

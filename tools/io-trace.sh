@@ -3,7 +3,7 @@
 # qemu logs every IDE command; comparing the LBAs read tells us whether stage 1
 # found stage 2 and whether it ever reached the FAT.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 IMG="${1:-build/fat16-ref.img}"
 OUT=build/io-trace.log

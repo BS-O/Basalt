@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Convert every build/inst-*.ppm to PNG for inspection.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 python3 - <<'PY'
 import glob, struct, zlib

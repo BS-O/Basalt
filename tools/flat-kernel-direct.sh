@@ -5,7 +5,7 @@
 # the kernel reaches its banner this way, the boot sector is the only broken
 # part; if it does not, the flat link / entry stub is at fault.
 set -u
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 ELF=build/flat/kernel-flat.elf
 LOG=build/flat-kernel-direct.log

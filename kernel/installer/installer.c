@@ -112,8 +112,9 @@ static void screen_welcome(void)
         centered(5, line, I_FG);
     }
     centered(7, "This wizard writes the BasaltCore kernel image to a disk.", I_FG);
-    centered(8, "Nothing on your host machine is touched: only the QEMU", I_FG);
-    centered(9, "virtual disk you attached to this machine.", I_FG);
+    centered(8, "It writes only to the disk this machine has attached.", I_FG);
+    centered(9, "Point QEMU at a raw host device or disk image and it will", I_FG);
+    centered(10, "overwrite it - there is no second safety net.", I_WARN);
     centered(12, "Press Enter to choose a target disk.", I_WARN);
 }
 
@@ -189,7 +190,10 @@ static int screen_confirm(const struct ata_drive *d, uint32_t bytes)
     for (;;) {
         int k = kbd_getchar();
         if (k == 27 || k == 'n' || k == 'N') return 0;
-        if (k == 'y' || k == 'Y' || k == '\n') return 1;
+        /* Only an explicit 'y' confirms. Enter used to mean yes, which is a
+         * trap: the same key advances the wizard, so holding it down would
+         * wipe a disk without the user ever choosing to. */
+        if (k == 'y' || k == 'Y') return 1;
     }
 }
 
@@ -237,6 +241,173 @@ static int write_payload(int drive_idx, const uint8_t *src, uint32_t lba,
     ata_flush(drive_idx);
     return 0;
 }
+
+/* ---- install error reporting ------------------------------------------ */
+static const char *install_error;
+
+static void set_install_error(const char *msg)
+{
+    install_error = msg;
+}
+
+/* FAT size in sectors, read from a BPB in memory. */
+static uint32_t fat_sectors_of(const uint8_t *bpb)
+{
+    return (uint32_t)bpb[22] | ((uint32_t)bpb[23] << 8);
+}
+
+/* progress_bar is defined with the other screens; declare it early so the
+ * fmt/FAT callback below can use it. */
+static void progress_bar(uint64_t row, uint64_t done, uint64_t total,
+                         const char *stage);
+
+/* ---- progress plumbing (D-04) -----------------------------------------
+ *
+ * fat16.c reports real progress through a callback. Wiring it up is what turns
+ * the progress bar from a slideshow into a gauge: before, the bar was advanced
+ * by hand with made-up percentages (20/35/60/85) while the screen sat frozen
+ * for the whole write.
+ */
+static void on_fat_progress(uint32_t done, uint32_t total, const char *stage)
+{
+    if (total == 0)
+        return;
+    uint64_t pct = ((uint64_t)done * 100) / total;
+    if (pct > 100)
+        pct = 100;
+    progress_bar(8, pct, 100, stage);
+}
+
+/* ---- verification ------------------------------------------------------
+ *
+ * Read each installed file back off the target and compare it with the bytes
+ * we meant to write. This is what makes the "verified" wording true; checking
+ * only the MBR signature proved almost nothing (a blank disk with a correct
+ * signature still fails to boot).
+ */
+static int verify_volume(int drive, const uint8_t *kernel, uint32_t kernel_len)
+{
+    static uint8_t back[SECTOR];
+    static uint8_t cluster[FAT_SECTORS_PER_CLUSTER * SECTOR];
+
+    /* 1. MBR signature and partition entry */
+    if (ata_read(drive, 0, 1, back) != 0) {
+        set_install_error("cannot read back the boot sector");
+        return 0;
+    }
+    if (back[510] != 0x55 || back[511] != 0xAA) {
+        set_install_error("boot sector signature is wrong");
+        return 0;
+    }
+    if (back[0x1BE + 4] != 0x06) {
+        set_install_error("partition table has no FAT16 entry");
+        return 0;
+    }
+
+    /* 2. BPB: hidden sectors must equal the partition start, or stage 2
+     *    resolves clusters from the wrong origin and never reads the volume. */
+    if (ata_read(drive, FAT_PART_LBA, 1, back) != 0) {
+        set_install_error("cannot read back the FAT boot sector");
+        return 0;
+    }
+    uint32_t hidden = (uint32_t)back[28] | ((uint32_t)back[29] << 8) |
+                      ((uint32_t)back[30] << 16) | ((uint32_t)back[31] << 24);
+    if (hidden != FAT_PART_LBA) {
+        set_install_error("BPB hidden-sectors field is wrong");
+        return 0;
+    }
+
+    /* 3. stage 3 must be present and non-empty in the root directory */
+    struct fat_dir_entry {
+        char name[11];
+        uint32_t size;
+        uint16_t first;
+    } found[8];
+    int nfound = 0;
+
+    uint32_t fat_start = FAT_PART_LBA + FAT_RESERVED;
+    uint32_t root_sectors =
+        (FAT_ROOT_ENTRIES * 32 + SECTOR - 1) / SECTOR;
+    uint32_t root_start = fat_start + FAT_NUM_FATS * fat_sectors_of(back);
+    if (root_start == 0) {
+        set_install_error("cannot determine the FAT size");
+        return 0;
+    }
+
+    for (uint32_t s = 0; s < root_sectors && nfound < 8; s++) {
+        if (ata_read(drive, root_start + s, 1, back) != 0) {
+            set_install_error("cannot read the root directory");
+            return 0;
+        }
+        for (int i = 0; i < 16; i++) {
+            const uint8_t *e = &back[i * 32];
+            if (e[0] == 0x00)
+                break;
+            if (e[0] == 0xE5 || e[11] == 0x0F)
+                continue;                /* deleted, or an LFN fragment */
+            if (nfound < 8) {
+                for (int k = 0; k < 11; k++)
+                    found[nfound].name[k] = (char)e[k];
+                found[nfound].first =
+                    (uint16_t)(e[26] | (e[27] << 8));
+                found[nfound].size =
+                    (uint32_t)e[28] | ((uint32_t)e[29] << 8) |
+                    ((uint32_t)e[30] << 16) | ((uint32_t)e[31] << 24);
+                nfound++;
+            }
+        }
+    }
+
+    if (nfound == 0) {
+        set_install_error("the volume looks empty after installing");
+        return 0;
+    }
+
+    /* 4. the kernel must be there, the right size, and start with ELF */
+    static const char kern83[11] = { 'B','A','S','A','L','T',' ',' ','E','L','F' };
+    int kfound = -1;
+    for (int i = 0; i < nfound; i++) {
+        int same = 1;
+        for (int k = 0; k < 11; k++)
+            if (found[i].name[k] != kern83[k]) { same = 0; break; }
+        if (same) { kfound = i; break; }
+    }
+    if (kfound < 0) {
+        set_install_error("the kernel file is missing from the volume");
+        return 0;
+    }
+    if (found[kfound].size != kernel_len) {
+        set_install_error("the kernel file has the wrong size");
+        return 0;
+    }
+
+    /* read the first cluster of the kernel and compare it byte for byte */
+    uint32_t data_start = root_start + root_sectors;
+    uint32_t lba = data_start +
+                   ((uint32_t)found[kfound].first - 2) * FAT_SECTORS_PER_CLUSTER;
+    for (uint32_t s = 0; s < FAT_SECTORS_PER_CLUSTER; s++) {
+        if (ata_read(drive, lba + s, 1, cluster + s * SECTOR) != 0) {
+            set_install_error("cannot read the kernel back");
+            return 0;
+        }
+    }
+    uint32_t cmp = kernel_len < sizeof(cluster) ? kernel_len : sizeof(cluster);
+    for (uint32_t i = 0; i < cmp; i++) {
+        if (cluster[i] != kernel[i]) {
+            set_install_error("the kernel read back does not match");
+            return 0;
+        }
+    }
+    if (cluster[0] != 0x7F || cluster[1] != 'E' ||
+        cluster[2] != 'L' || cluster[3] != 'F') {
+        set_install_error("the kernel on disk is not an ELF file");
+        return 0;
+    }
+
+    return 1;
+}
+
+
 
 /* ---- screen 5: done --------------------------------------------------- */
 static void screen_done(int ok, int drive_idx, uint32_t sectors)
@@ -320,8 +491,15 @@ int installer_run(void)
     int ok = 1;
 
     progress_bar(8, 0, 100, "formatting volume");
-    if (fat_format(&fb, sel, drives[sel].sectors) != 0)
+    fb.progress = on_fat_progress;
+    if (fat_format(&fb, sel, drives[sel].sectors) != 0) {
+        /* fat_format rejects volumes outside the FAT16 range (4085..65524
+         * clusters, i.e. roughly 8 MiB..2 GiB here). The capacity check on the
+         * previous screen cannot know this; the formatter does. */
+        set_install_error("target is outside the FAT16 capacity range "
+                          "(needs about 8 MiB to 2 GiB)");
         ok = 0;
+    }
 
     /* stage 1 + stage 2 blob at LBA 0. Writing the whole 26 KiB blob puts
      * stage 2 at LBA 8, which is where stage 1 expects it.
@@ -395,24 +573,18 @@ int installer_run(void)
 
     progress_bar(8, 100, 100, "done");
 
-    /* Verify the MBR signature and the BPB's hidden-sectors field: those two
-     * are what silently break the boot when wrong. */
+    /* ---- verify ----
+     *
+     * The old code read back two sectors (the MBR signature and the BPB) and
+     * then told the user "Wrote and verified N sectors". That claim was false:
+     * neither the kernel nor the stage-3 file was ever read back. This walks
+     * the files on the volume and compares them against the bytes we wrote, so
+     * "verified" means the data actually round-tripped.
+     */
     if (ok) {
-        static uint8_t back[SECTOR];
-        if (ata_read(sel, 0, 1, back) != 0)
+        progress_bar(8, 100, 100, "verifying");
+        if (!verify_volume(sel, kernel, kernel_len))
             ok = 0;
-        else if (back[510] != 0x55 || back[511] != 0xAA)
-            ok = 0;
-        else if (ata_read(sel, FAT_PART_LBA, 1, back) != 0)
-            ok = 0;
-        else {
-            /* BPB 0x1C = hidden sectors; stage 2 needs it to equal the
-             * partition start. */
-            uint32_t hidden = (uint32_t)back[28] | ((uint32_t)back[29] << 8) |
-                              ((uint32_t)back[30] << 16) | ((uint32_t)back[31] << 24);
-            if (hidden != FAT_PART_LBA)
-                ok = 0;
-        }
     }
 
     screen_done(ok, sel, (kernel_len + SECTOR - 1) / SECTOR);

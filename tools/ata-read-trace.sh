@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Trace the READ PIO command (0x20) to see why DRQ never arrives.
 set -u
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 LOG=/tmp/ata-read-trace.log
 rm -f "$LOG"

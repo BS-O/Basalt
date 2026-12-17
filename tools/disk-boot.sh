@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -u
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 IMG=build/basalt-disk.img
 LOG=build/disk-boot.log
 rm -f "$LOG"

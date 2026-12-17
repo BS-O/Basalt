@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M1 framebuffer screendump: boot QEMU headless, capture screen, convert to PNG.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 { sleep 6; echo "screendump build/scr.ppm"; sleep 1; echo quit; } | \
   timeout 15 qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \

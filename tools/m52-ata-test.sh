@@ -2,7 +2,7 @@
 # M5.2 ATA driver test: identify, single-sector read, and a write/read-back
 # round trip on a scratch sector. Operates on a THROWAWAY image only.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 DISK=build/ata-check.img
 LOG=build/ata-check.log

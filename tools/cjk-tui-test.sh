@@ -2,7 +2,7 @@
 # M5.3 CJK TUI test: boot, enter the TUI, screendump the Chinese UI, toggle
 # with F2, screendump the English UI.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/cjk-*.ppm build/cjk-tui.log
 

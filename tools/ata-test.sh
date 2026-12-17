@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M5.2 ATA driver self-test: boot with an attached virtual disk and run `ata`.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 DISK=build/testdisk.img
 LOG=build/ata-test.log

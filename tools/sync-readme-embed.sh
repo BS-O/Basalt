@@ -3,7 +3,7 @@
 # and readme-en-embed.md). Repo-relative doc links are rewritten to absolute
 # GitHub URLs so they work on the site.
 set -euo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 mkdir -p docs/_includes
 
 rewrite() {

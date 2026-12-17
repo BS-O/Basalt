@@ -16,10 +16,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential xorriso qemu-system-x86 python3
+            build-essential xorriso qemu-system-x86 python3 python3-pil \
+            dosfstools mtools
 
-      - name: build kernel
-        run: make
+      # A clean build is the property that matters most and the one that broke
+      # silently before: build/ contents hid a circular dependency. Always
+      # build from scratch here.
+      - name: build kernel (clean)
+        run: |
+          make clean
+          make
 
       - name: ISA baseline check (no BMI2)
         run: make check-isa
@@ -33,8 +39,36 @@ jobs:
       - name: interactive shell test (Tab/history/panic dump)
         run: make check-shell
 
+      # M3: the keyboard-driven suites inject one key at a time and the kernel
+      # echoes with IRQs off, so they need a slow rate and a large budget on a
+      # shared runner.
       - name: line editing test (M3)
         run: make check-line
+        env:
+          BOOT_WAIT: 50
+          KEY_DELAY: 0.45
+          TEST_TIMEOUT: 700
+          PANIC_WAIT: 12
+
+      - name: full-screen TUI test (M5.1)
+        run: make check-tui
+        env:
+          BOOT_WAIT: 50
+
+      - name: language switch test (M5.3)
+        run: make check-lang
+        env:
+          BOOT_WAIT: 50
+
+      # The installer variant is built and exercised end to end: format a
+      # scratch disk, install, then boot that disk with no CD attached.
+      - name: build installer iso
+        run: make iso-install
+
+      - name: end-to-end install and boot (M5.3)
+        run: bash tools/e2e-install.sh
+        env:
+          BOOT_WAIT: 55
 
       - name: boot diagnostics (on failure)
         if: failure()
@@ -48,15 +82,17 @@ jobs:
         if: always()
         run: cat build/serial.log || true
 
-      - name: upload serial log
+      - name: upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: serial-log
+          name: logs
           path: |
             build/serial.log
             build/m2-shell-test.log
             build/m3-shell-test.log
+            build/e2e-install.log
+            build/e2e-boot.log
             build/qemu-int.log
           if-no-files-found: ignore
 

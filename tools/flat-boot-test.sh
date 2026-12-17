@@ -2,7 +2,7 @@
 # M5.3 test: boot the self-booting flat image as a disk and see if BasaltCore
 # comes up without Limine.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 IMG=build/flat/basalt-boot.img
 LOG=build/flat-boot.log

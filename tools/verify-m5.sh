@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify the M5 fixes: no duplicate make rule warning, marketplace regenerates fine.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/marketplace.c build/marketplace.json
 

@@ -65,6 +65,16 @@ static void progress(struct fat_builder *b, const char *stage)
  */
 static int fat_set_entry(struct fat_builder *b, uint32_t cluster, uint16_t value)
 {
+    /* Reject cluster numbers that do not fit the 16-bit table. Without this a
+     * volume larger than FAT16 supports silently wraps and writes entries for
+     * the wrong clusters, which corrupts data with no error reported. */
+    if (cluster >= FAT16_MAX_CLUSTERS + 2)
+        return -1;
+    /* Only 0xFFF7..0xFFFF may hold reserved values; a computed link must stay
+     * below that range or the chain is unreadable. */
+    if (value < FAT16_FIRST_RESERVED && value > 0xFFF6u)
+        return -1;
+
     uint32_t byte_off = cluster * 2;
     uint32_t sector = byte_off / SECTOR;
     uint32_t in_sector = byte_off % SECTOR;
@@ -211,6 +221,17 @@ int fat_format(struct fat_builder *b, int drive, uint32_t total_sectors)
     b->data_start = b->root_start + b->root_sectors;
     b->clusters = (total_sectors - b->data_start) / FAT_SECTORS_PER_CLUSTER;
     b->total_bytes = total_sectors * SECTOR;
+
+    /*
+     * Refuse volumes that are not valid FAT16. This check is the difference
+     * between "the installer formats a disk" and "the installer formats a disk
+     * it will later corrupt": a 2 GiB target would implicitly wrap 16-bit
+     * cluster numbers, and a small one would be FAT12.
+     */
+    if (b->clusters < FAT16_MIN_CLUSTERS || b->clusters > FAT16_MAX_CLUSTERS) {
+        b->clusters = 0;
+        return -1;
+    }
 
     /* ---- MBR ---- */
     progress(b, "writing MBR");

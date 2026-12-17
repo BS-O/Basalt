@@ -8,7 +8,7 @@
 #   3. the write reports success
 #   4. the disk really changed: bytes at LBA 0 match the kernel ELF header
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 DISK=build/inst-e2e.img
 ISO=build/installer/basalt-install.iso

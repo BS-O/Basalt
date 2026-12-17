@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Headless boot diagnosis: screendump via QEMU monitor + PNG conversion in one run.
 set -euo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 { sleep 6; echo "screendump build/scr.ppm"; sleep 1; echo "quit"; } | \
   timeout 15 qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \

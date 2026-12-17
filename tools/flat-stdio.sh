@@ -2,7 +2,7 @@
 # Boot the flat image with serial to stdout (not a file) to rule out the
 # file backend.
 set -u
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 echo "--- qemu -serial stdio, 15s ---"
 timeout 15 qemu-system-x86_64 -M pc -m 256M \

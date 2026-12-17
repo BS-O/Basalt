@@ -34,6 +34,18 @@ extern "C" {
 #define FAT_ROOT_ENTRIES  512u
 #define FAT_NUM_FATS      2u
 
+/*
+ * FAT16 is only valid for 4085..65524 clusters. Below that the volume is a
+ * FAT12 (whose 12-bit entries this code cannot write) and above it a FAT32;
+ * silently producing either would yield a filesystem that looks fine to a
+ * directory listing and then corrupts data. The installer refuses both.
+ */
+#define FAT16_MIN_CLUSTERS 4085u
+#define FAT16_MAX_CLUSTERS 65524u
+/* Entries 0xFFF7..0xFFFF are reserved/EOC markers, never valid cluster links. */
+#define FAT16_EOC          0xFFFFu
+#define FAT16_FIRST_RESERVED 0xFFF7u
+
 /* Progress callback: bytes written so far, and a short stage description. */
 typedef void (*fat_progress_fn)(uint32_t done, uint32_t total, const char *stage);
 

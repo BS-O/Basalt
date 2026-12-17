@@ -2,7 +2,7 @@
 # M5.2 installer visual walkthrough: boot the installer ISO with a target disk
 # and screendump each screen.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 DISK=build/inst-target.img
 ISO=build/installer/basalt-install.iso

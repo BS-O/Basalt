@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copy every file the Limine host tool needs from the vendored binary tarball.
 set -euo pipefail
-ROOT=/mnt/d/Basalt
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 rm -rf /tmp/x-bin
 mkdir -p /tmp/x-bin
 tar -xJf "$ROOT/third_party/vendored/limine-binary-12.10.0.tar.xz" -C /tmp/x-bin

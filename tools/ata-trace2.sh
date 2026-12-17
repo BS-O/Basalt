@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deep trace of the IDENTIFY transfer: show register reads around cmd 0xec.
 set -u
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 LOG=/tmp/ata-trace2.log
 rm -f "$LOG"

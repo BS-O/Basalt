@@ -2,7 +2,7 @@
 # M5.2 ATA deep diagnostic: capture QEMU's IDE trace to see what the device
 # actually does during IDENTIFY.
 set -u
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 LOG=/tmp/ata-trace.log
 rm -f "$LOG"

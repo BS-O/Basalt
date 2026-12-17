@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Convert build/cjk-*.ppm to PNG.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 python3 - <<'PY'
 import glob, struct, zlib

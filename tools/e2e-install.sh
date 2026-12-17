@@ -2,7 +2,7 @@
 # M5.3 end-to-end: boot the installer ISO, install to a blank disk, then boot
 # that disk with no CD attached.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 ISO=build/installer/basalt-install.iso
 DISK=build/installed.img

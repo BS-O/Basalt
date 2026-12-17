@@ -7,9 +7,14 @@
 #  - Running several QEMU guests back to back slows SeaBIOS down on a busy
 #    host; BOOT_WAIT gives the keyboard-driven tests more slack.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 export BOOT_WAIT="${BOOT_WAIT:-50}"
+# The kernel echoes every keystroke with IRQs off, so keyboard-driven tests
+# need a slow injection rate and a generous wall-clock budget on top of it.
+export KEY_DELAY="${KEY_DELAY:-0.45}"
+export TEST_TIMEOUT="${TEST_TIMEOUT:-500}"
+export PANIC_WAIT="${PANIC_WAIT:-12}"
 
 fail=0
 declare -a failed=()

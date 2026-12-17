@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Diagnose the flat image: wait longer, capture registers and a screendump.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/flat-dd.ppm build/flat-dd.log build/flat-dd-mon.log
 

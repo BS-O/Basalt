@@ -120,6 +120,8 @@ static void sh_help(void)
     sh_kprintf("  market    - list marketplace plugins (installed status)\n");
     sh_kprintf("  tui       - enter the full-screen TUI (Esc/F10 to leave)\n");
     sh_kprintf("  lang      - switch UI language (zh-CN / en-US)\n");
+    sh_kprintf("  ata [d|w] - list drives; d=verbose identify,\n");
+    sh_kprintf("              w=WRITE a test pattern to LBA 4000 (destructive)\n");
     col(C_DIM);
     sh_kprintf("Line editing: Left/Right/Home/End/Delete, Ctrl+A/B/D/E/F/K/L/U/W, Ctrl+C cancels.\n");
     sh_kprintf("History: Up/Down. Completion: Tab.\n");
@@ -230,6 +232,19 @@ static void sh_market_cmd(char *args)
     }
 }
 
+/* Command-line editing buffer, shared by the interactive prompt and by
+ * commands that ask a follow-up question (`lang`, `ata w`). */
+struct line {
+    char buf[CMD_MAX];
+    size_t len;   /* bytes in buf */
+    size_t pos;   /* cursor index, 0..len */
+    size_t shown; /* widest content currently painted after the prompt */
+};
+
+/* Read one edited line without a prompt or history entry; defined with the
+ * other line-editing helpers near the end of the file. */
+static int sh_read_line(struct line *line);
+
 /* ATA self-test: list drives and read LBA 0 of each (read-only, safe). */
 static void sh_ata_cmd(char *args)
 {
@@ -267,7 +282,11 @@ static void sh_ata_cmd(char *args)
     }
 
     /* `ata w`: destructive write/read-back round trip on a scratch sector far
-     * past anything the installer touches. Only runs when explicitly asked. */
+     * past anything the installer touches.
+     *
+     * This writes to a real disk, so it asks first (D-06): the command used to
+     * run on a single 'w' with no warning and no mention in `help`, which made
+     * a data-destroying operation look like a diagnostic. */
     if (args != 0 && args[0] == 'w') {
         static uint8_t wbuf[512];
         static uint8_t rbuf[512];
@@ -278,6 +297,22 @@ static void sh_ata_cmd(char *args)
             sh_kprintf("  write test skipped: disk too small\n");
             return;
         }
+
+        col(C_WARN);
+        sh_kprintf("This OVERWRITES one sector (LBA %u) on '%s'.\n",
+                   (unsigned)SCRATCH_LBA, d0.model);
+        reset_color();
+        sh_kprintf("Type 'yes' to continue: ");
+        {
+            static struct line confirm;
+            if (!sh_read_line(&confirm)) return;
+            if (!(confirm.len == 3 && confirm.buf[0] == 'y' &&
+                  confirm.buf[1] == 'e' && confirm.buf[2] == 's')) {
+                sh_kprintf("  cancelled, nothing written\n");
+                return;
+            }
+        }
+
         for (int i = 0; i < 512; i++) wbuf[i] = (uint8_t)(i * 7 + 13);
         sh_kprintf("  writing 1 sector at LBA %u...\n", (unsigned)SCRATCH_LBA);
         if (sh_ata_write(0, (uint32_t)SCRATCH_LBA, 1, wbuf) != 0) {
@@ -311,6 +346,7 @@ static void sh_tui_cmd(char *args) {
 
 /* Forward declaration: the table below references this before its body. */
 static void sh_lang_cmd(char *args);
+static int sh_read_line(struct line *line);
 
 static const struct cmd_entry commands[] = {
     { "help",   0, sh_help_cmd },
@@ -352,13 +388,6 @@ static void exec_cmd(char *cmd)
 }
 
 /* ---- prompt and line editor ------------------------------------------- */
-
-struct line {
-    char buf[CMD_MAX];
-    size_t len;   /* bytes in buf */
-    size_t pos;   /* cursor index, 0..len */
-    size_t shown; /* widest content currently painted after the prompt */
-};
 
 static void prompt(void)
 {

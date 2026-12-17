@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full M0 build + smoke test in one shot (avoids PS quoting pitfalls).
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 echo "===== kernel ====="
 make clean >/dev/null

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boot with QEMU exception logging to pinpoint the faulting instruction.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/qemu-int.log build/serial.log
 { sleep 8; echo "screendump build/scr.ppm"; sleep 1; echo "quit"; } | \

@@ -10,7 +10,7 @@ rm -f "$LOG"
 send() {
     for k in "$@"; do
         echo "sendkey $k"
-        sleep 0.3
+        sleep "${KEY_DELAY:-0.45}"
     done
 }
 

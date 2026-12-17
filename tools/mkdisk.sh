@@ -23,7 +23,7 @@
 #
 # Everything is written with mtools so the FAT bookkeeping is correct.
 set -euo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 IMG="${1:-build/basalt-disk.img}"
 SIZE_MB="${SIZE_MB:-64}"

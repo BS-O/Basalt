@@ -2,7 +2,7 @@
 # Trace the flat boot: log CPU exceptions/interrupts and capture registers
 # immediately before the guest stops, to see how far it got.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/flat-int.log build/flat-mon.log build/flat-ser.log
 

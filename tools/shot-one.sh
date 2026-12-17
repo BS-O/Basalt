@@ -2,7 +2,7 @@
 # Capture one TUI app at a time, with generous settle time per step.
 # Usage: shot-one.sh <fkey> <outname>
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 FKEY="${1:?fkey e.g. f7}"
 OUT="${2:?output name}"

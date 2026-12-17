@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M5.1 TUI visual check: enter the TUI, let it render, screendump, leave.
 set -uo pipefail
-cd /mnt/d/Basalt
+cd "$(dirname "$0")/.."
 
 rm -f build/tui-shot.ppm build/tui-serial.log
 
