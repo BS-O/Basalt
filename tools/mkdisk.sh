@@ -25,6 +25,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The `limine` host tool is gitignored (it is a build product), so a fresh
+# checkout - CI, another machine - does not have it. Build it from the vendored
+# source instead of failing: its own Makefile only needs a C compiler.
+if [ ! -x third_party/limine/limine ]; then
+    echo "building the limine host tool"
+    if ! make -C third_party/limine >/dev/null 2>&1; then
+        echo "ERROR: could not build third_party/limine/limine" >&2
+        echo "       (needs a C compiler; see third_party/limine/Makefile)" >&2
+        exit 1
+    fi
+fi
+
 IMG="${1:-build/basalt-disk.img}"
 SIZE_MB="${SIZE_MB:-64}"
 PART_LBA="${PART_LBA:-2048}"

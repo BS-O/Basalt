@@ -60,14 +60,41 @@ if base == head:
     print("already up to date")
     sys.exit(0)
 
-changed = git("diff", "--name-status", base, head).splitlines()
-deleted, added = [], []
-for line in changed:
-    status, path = line.split("\t", 1)
-    if status.startswith("D"):
-        deleted.append(path)
-    else:
+# The local commit and the remote one may have no common ancestor: this script
+# squashes a range into a single commit, so after one API push the local history
+# is no longer a descendant of the remote. Compare the *trees* instead, which
+# works regardless of history.
+remote_tree = api("GET", f"/repos/{REPO}/git/trees/{base}?recursive=1")
+remote_files = {}
+for entry in remote_tree.get("tree", []):
+    if entry["type"] == "blob":
+        remote_files[entry["path"]] = entry["sha"]
+
+local_files = {}
+for path in git("ls-files").splitlines():
+    local_files[path] = None            # hash computed below as needed
+
+added, deleted = [], []
+for path in local_files:
+    if path not in remote_files:
         added.append(path)
+
+# A file present remotely but absent locally must be deleted. Anything differing
+# in content is rewritten; git hash-object gives us a comparable blob id.
+for path, sha in remote_files.items():
+    if path not in local_files:
+        deleted.append(path)
+
+changed = []
+for path in local_files:
+    if path in remote_files:
+        if path in deleted or path in added:
+            continue
+        local_sha = git("hash-object", path)
+        if local_sha != remote_files[path]:
+            changed.append(path)
+
+added = added + changed
 
 print(f"base={base[:7]} head={head[:7]}")
 print(f"{len(added)} file(s) to write, {len(deleted)} to delete")
