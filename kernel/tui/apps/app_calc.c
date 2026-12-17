@@ -38,6 +38,25 @@ static void reset_all(void)
     error_state = 0;
 }
 
+/* Largest value the scaled arithmetic can hold without overflowing a long.
+ * `long` is 64-bit here, and products are divided by SCALE, so the useful
+ * bound is sqrt(LONG_MAX * SCALE) - checked explicitly rather than trusted. */
+#define CALC_MAX  (0x7fffffffffffffffL / SCALE)
+
+static long mul_checked(long a, long b, int *overflow)
+{
+    /* Bound the operands before multiplying: doing the multiply first would
+     * already be undefined behaviour when it overflows. */
+    if (a == 0 || b == 0)
+        return 0;
+    long max = 0x7fffffffffffffffL;
+    if (a > max / (b < 0 ? -b : b) || a < -(max / (b < 0 ? -b : b))) {
+        *overflow = 1;
+        return 0;
+    }
+    return a * b;
+}
+
 static void apply_op(void)
 {
     if (op == 0) {
@@ -45,12 +64,35 @@ static void apply_op(void)
         return;
     }
     switch (op) {
-    case '+': acc += cur; break;
-    case '-': acc -= cur; break;
-    case '*': acc = (acc * cur) / SCALE; break;
+    case '+':
+        /* signed overflow is undefined behaviour, so test before adding */
+        if ((cur > 0 && acc > CALC_MAX - cur) ||
+            (cur < 0 && acc < -CALC_MAX - cur)) { error_state = 1; return; }
+        acc += cur;
+        break;
+    case '-':
+        if ((cur < 0 && acc > CALC_MAX + cur) ||
+            (cur > 0 && acc < -CALC_MAX + cur)) { error_state = 1; return; }
+        acc -= cur;
+        break;
+    case '*': {
+        int ovf = 0;
+        long p = mul_checked(acc, cur, &ovf);
+        if (ovf || p / SCALE > CALC_MAX || p / SCALE < -CALC_MAX) {
+            error_state = 1;
+            return;
+        }
+        acc = p / SCALE;
+        break;
+    }
     case '/':
         if (cur == 0) { error_state = 1; return; }
-        acc = (acc * SCALE) / cur;
+        {
+            int ovf = 0;
+            long n = mul_checked(acc, SCALE, &ovf);
+            if (ovf) { error_state = 1; return; }
+            acc = n / cur;
+        }
         break;
     default: break;
     }

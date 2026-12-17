@@ -9,12 +9,12 @@ pair_en: /PROJECT-GUIDE/en/
 # Basalt 项目详细指南
 
 > 覆盖仓库内**每一个文件**的用途、使用方法、修改指引与排障经验。
-> 适用于 `main` 分支 **M5.1** 里程碑（动态 PMM / IDT+panic / bsh shell v3 / 插件市场 / 双镜像 / 真·全屏 TUI）。
+> 适用于 `main` 分支 **M5.3** 里程碑（中文字库与 TUI 中文化 / 五个 TUI 应用 / `lang` 全局语言 / 磁盘可引导安装器 / ATA 驱动）。
 
 | | |
 |---|---|
 | 文档版本 | **v3.3（随 M5.3 更新，2026-12）** |
-| 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录 ADR-001~010） |
+| 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录 ADR-001~011） |
 | 快速链接 | GitHub：<https://github.com/BS-O/Basalt> · 站点：<https://basalt.bsct.top/> |
 
 > **版本演进提示**：本文档上一版停在 v2.2（M2）。M3~M5.1 的变更集中在 §4.13~§4.15 与 §5.4，其余章节的架构描述仍然有效。
