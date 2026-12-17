@@ -9,7 +9,7 @@ page_lang: zh
 
 > **写给谁**：所有将参与 Basalt 后续开发的 AI 编码工具（opencode、Pi、trae、zcode、Codex、以及任何遵循 AGENTS.md 约定的 agent），以及新加入的人类协作者。
 > **怎么用**：先读仓库根目录的 `AGENTS.md`（30 秒速览 + 十大坑），再通读本文。读完你应当能够：不破坏任何东西地完成一次构建/冒烟/部署；理解每个历史决策的来龙去脉；避开前人踩过的全部坑；明确下一步该做什么、怎么做。
-> **最后更新**：2026-12-11 · 内核里程碑 M2（稳固化 + shell 体验）
+> **最后更新**：2026-12-17 · 内核里程碑 **M5.3**（中文 TUI + 五个 TUI 应用 + 可引导磁盘）
 
 ---
 
@@ -158,8 +158,8 @@ struct bspl_header {             // 共 32 字节
 | 7 | `panic` 是公开 shell 命令，误触即停机 | `kernel/shell/shell.c` | 可接受（自测用），文档已标注 |
 | 8 | 串口没有 shell 输入通道，CI 交互测试靠 QEMU monitor sendkey | `tools/m2-shell-test.sh` | 需要时再做 CONSOLE=serial 双向 |
 | 9 | 动态 PMM 只按 Limine memmap 保留内核/module/位图；framebuffer 依赖 Limine 标记 | `kernel/mm/pmm.c` | VMM 落地后统一管理 |
-| 10 | `_config.yml` description 已更新到 M2 | `docs/_config.yml` | 保持随里程碑更新 |
-| 11 | 站点首页/文档已以 M2 为主叙事 | `docs/index.html` 等 | 随里程碑继续同步 |
+| 10 | `_config.yml` description 已更新到 M5.3 | `docs/_config.yml` | 保持随里程碑更新 |
+| 11 | 站点首页/文档已以 M5.3 为主叙事 | `docs/index.html` 等 | 随里程碑继续同步 |
 | 12 | 发行版 GCC 可能默认 x86-64-v3，生成 BMI2（`shrx`）→ QEMU 默认 CPU 报 #UD；已用 `-march=x86-64` 固定基线并加 `make check-isa` | `Makefile`、CI | 新增编译器/工具链时先跑 `make check-isa` |
 
 ## 4. 网站现状
@@ -181,7 +181,7 @@ struct bspl_header {             // 共 32 字节
 - **内容面板** `.paper`：`rgba(6,10,24,0.52)` + `backdrop-filter: blur(26px) saturate(150%)`，max-width **1440px**（用户要求加宽后的值）；
 - **文档主题** `.paper.doc`：由页面 front matter `doc_theme: true` 触发——纯黑 `#0a0a0d` 底、白字、无模糊、`.md-page` max-width **1080px**（2026-11-22 应用户"略微缩窄"要求从 1200px 收窄；背景未动）；
 - **字体**：JetBrains Mono（Berkeley Mono 的开源替代，Google Fonts 加载；大陆访问 googleapis 偏慢，自托管是待办）；
-- **ASCII 图标体系**：`[+]` 特性、`[$]` 命令、`[*]`/`[#]` 章节标签、`M2 · xxx [x]` 里程碑——零 SVG；
+- **ASCII 图标体系**：`[+]` 特性、`[$]` 命令、`[*]`/`[#]` 章节标签、`M5.3 · xxx` 里程碑——零 SVG；
 - **交互**：按压 `scale(0.95)`；语言切换胶囊（黑底白字分段）。
 
 ### 4.3 页面清单与双语机制
@@ -252,13 +252,18 @@ cd D:\Basalt; git add docs; git commit; git -c http.proxy=socks5h://127.0.0.1:10
 | **M2 合并**（用户批准） | 原建议 M2（IDT+panic、动态 PMM）+ M3（历史/Tab/颜色）合并；明确只装 IDT、键盘仍轮询；颜色只上 framebuffer | ✅ 已完成并验证（ADR-008） |
 | **M2.1 补丁**（用户批准） | 修复 framebuffer 不擦背景导致的 Up/Backspace 残影；版本字符串收敛到 `kernel/version.h`；发布 v0.2.1 | ✅ 已完成（ADR-009） |
 | **M3 行编辑与键盘体验**（用户批准） | 行编辑与键盘体验：Left/Right/Home/End/Delete、行中插入/退格/Delete、Ctrl+A/B/D/E/F/K/L/U/W/C、历史草稿恢复、Tab 补全改进；版本升 0.3.0/M3 | ✅ 已完成（ADR-010） |
-| 待定 | M4 及以后范围未拍板（§7 是建议非承诺） | — |
+| M4 | 插件市场索引（`market`）、命令表重构 | ✅ 已发布 |
+| M5 | `tui` 命令（仅提示符）、`make img` 磁盘镜像 | ✅ 已发布 |
+| M5.1 | 真·全屏 TUI（影子缓冲 + 面板） | ✅ 已发布 |
+| M5.2 | ATA PIO 驱动、蓝底白字安装器向导 | ✅ 已发布 |
+| M5.3 | GB2312 中文字库 + TUI 中文化、五个 TUI 应用、`lang` 命令、**可引导磁盘安装器** | ✅ 当前 |
+| 待定 | M6 及以后范围未拍板（§7 是建议非承诺） | — |
 
 **四类必须先问用户的事**（原始任务书条款，持续有效）：①引入任何开源项目；②可能损坏磁盘/覆盖引导区/修改宿主机的操作；③超出当前里程碑范围的额外功能；④与 x86 主体冲突的 arm64 做法。
 
 ## 7. 路线图（建议，均需用户确认后开工）
 
-### 7.1 M2 内核稳固化 + shell 体验 / M3 行编辑与键盘体验（当前里程碑，已实现）
+### 7.1 M2 至 M5.3（均已实现；当前里程碑 M5.3）
 
 用户把原建议的 M2（稳固化）与 M3（shell 体验）合并为一个 M2。已完成：
 

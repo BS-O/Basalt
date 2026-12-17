@@ -17,7 +17,7 @@ pair_en: /PROJECT-GUIDE/en/
 | 上游文档 | [ARCHITECTURE.md](https://github.com/BS-O/Basalt/blob/main/docs/ARCHITECTURE.md)（设计） · [TASK-SPEC.md](https://github.com/BS-O/Basalt/blob/main/docs/TASK-SPEC.md)（任务书 v2） · [adr/](https://github.com/BS-O/Basalt/tree/main/docs/adr)（决策记录 ADR-001~011） |
 | 快速链接 | GitHub：<https://github.com/BS-O/Basalt> · 站点：<https://basalt.bsct.top/> |
 
-> **版本演进提示**：本文档上一版停在 v2.2（M2）。M3~M5.1 的变更集中在 §4.13~§4.15 与 §5.4，其余章节的架构描述仍然有效。
+> **版本演进提示**：本文档上一版停在 v2.2（M2）。M3~M5.3 的变更集中在 §4.13~§4.17 与 §5.4，其余章节的架构描述仍然有效。
 
 ---
 
@@ -286,7 +286,7 @@ limine-bios-cd.bin + limine-uefi-cd.bin + limine.conf + basalt.elf    │
 | `check-isa` | 扫描 ELF 确认无 BMI2 等超基线指令 | ELF + 插件 ELF |
 | `check-shell` | 交互冒烟：monitor 发按键，断言 Tab 补全/Up 历史/panic 转储 | iso |
 | `check-line` | **M3**：行编辑、Ctrl 快捷键、历史、panic | iso |
-| `check-tui` | **M5.1**：进入全屏 TUI、截图像素断言（状态栏/面板/提示行）、干净退出 | iso |
+| `check-tui` | 进入全屏 TUI、截图像素断言（状态栏/面板/提示行）、干净退出 | iso |
 | `site` | 同步 README → 站点嵌入副本 | — |
 | `clean` | 删除 build/ 与生成的字模头 | — |
 
@@ -309,6 +309,37 @@ limine-bios-cd.bin + limine-uefi-cd.bin + limine.conf + basalt.elf    │
 | `tools/marketplace.py` | 扫描 `build/*.bpl`，解析 BSPL 头（**32 字节，无 size 字段**），生成 `build/marketplace.c`（三个数组 + count）与 `build/marketplace.json` |
 | `kernel/shell/shell.c` | `struct cmd_entry` 命令表替代 strcmp 链；`market` 命令列出市场条目及安装状态 |
 | `tools/marketplace.py` 的坑 | 旧版在 offset 28 读一个假的 `uint32 size`（实为 `ver_off` 低 4 字节）。值未被使用所以没炸，但任何依赖者都会中招——M5 已改 |
+
+### 4.16 M5.2 新增（ATA 驱动 + 安装器向导）
+
+| 文件 | 用途 |
+|---|---|
+| `arch/x86/block/ata.{h,c}` | ATA PIO 驱动：识别、IDENTIFY、读写与 flush。四个关键细节见 `docs/adr/ADR-011` |
+| `kernel/installer/installer.{h,c}` | 五屏蓝底白字向导：欢迎 / 选盘 / 确认 / 写入 / 完成 |
+| `kernel/installer/installer_cxx.cpp` | C-ABI 桥：绘制原语与版本串 |
+| `tools/build-installer.sh` | 构建安装器 ISO（`make iso-install`） |
+| `tools/m52-ata-test.sh` | ATA 读写往返测试（`make check-ata`） |
+
+> 安装器在这个里程碑只能写入，**写出来的磁盘还不能启动**（缺 Limine 引导记录与分区布局）。
+
+### 4.17 M5.3 新增（中文 + 五个 TUI 应用 + 可引导磁盘）
+
+| 文件 | 用途 |
+|---|---|
+| `tools/genfont_cjk.py` | 从系统字体渲染 GB2312 点阵字库（7442 字形，14px 入 16×16 格） |
+| `kernel/tui/cjk.{h,c}` | UTF-8 解码、双宽字形查找、标点别名映射 |
+| `kernel/tui/app.h` / `canvas.c` | TUI 应用接口与画布助手（应用不碰 framebuffer） |
+| `kernel/tui/apps/app_*.c` | 五个应用：top / fm / view / calc / settings |
+| `kernel/vfs/vfs.{h,c}` | 内存 VFS，含动态生成的 `/proc/*` |
+| `kernel/lang/lang.{h,c}` | 全局语言状态，`lang` 命令与 F2 共用 |
+| `kernel/installer/fat16.{h,c}` | 内核内 FAT16 构建器（格式化、LFN 目录项、边界校验） |
+| `kernel/installer/kernel_elf.c` | 从 Limine module 取得要安装的内核 ELF |
+| `tools/mkdisk.sh` | 宿主侧可引导磁盘镜像（参考实现） |
+| `tools/e2e-install.sh` | 端到端：装盘 → 拔光盘 → 从盘启动 → 进 shell |
+
+**安装器工作流**：`fat_format()` 写 MBR 与 BPB → 写 Limine 引导区（LBA 0..63）→
+`fat_rewrite_headers()` 重新应用分区表与 BPB（引导区会覆盖它们）→
+写 stage 3 / 内核 ELF / `limine.conf`（均带 LFN）→ `verify_volume()` 逐字节回读比对。
 
 ### 4.15 M5 / M5.1 新增（磁盘镜像 + 真 TUI）
 

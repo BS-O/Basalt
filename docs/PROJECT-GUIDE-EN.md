@@ -23,7 +23,7 @@ pair_zh: /PROJECT-GUIDE/
 
 ## 1. What the project is
 
-Basalt (玄武岩 — the strongest layer of stone beneath the earth's crust) is a **self-built x86-64 kernel** for education/research. M0 was "boot + hello world"; M1 added the bitmap PMM, boot log, keyboard, `bsh` shell and BSPL plugins. **M2** brought kernel hardening (IDT + full panic dump, dynamic PMM) and shell history/Tab/colour; **M3** added line editing and Ctrl chords; **M4** added the plugin marketplace index and a command table; **M5** added `make img` and a `tui` prompt-skin; **M5.1** replaces that with a real full-screen TUI (`kernel/tui/`). The repository is **BasaltCore** — the kernel core of the future Basalt plugin ecosystem.
+Basalt (玄武岩 — the strongest layer of stone beneath the earth's crust) is a **self-built x86-64 kernel** for education/research. M0 was "boot + hello world"; M1 added the bitmap PMM, boot log, keyboard, `bsh` shell and BSPL plugins. **M2** brought kernel hardening (IDT + full panic dump, dynamic PMM) and shell history/Tab/colour; **M3** added line editing and Ctrl chords; **M4** added the plugin marketplace index and a command table; **M5** added `make img` and a `tui` prompt-skin; **M5.1** replaced that with a real full-screen TUI (`kernel/tui/`); **M5.2** added the ATA driver and the blue-screen installer wizard; **M5.3** added a GB2312 bitmap font with a Chinese TUI, five TUI apps, a global `lang` command, and a disk installer that writes FAT16 plus Limine from inside the kernel. The repository is **BasaltCore** — the kernel core of the future Basalt plugin ecosystem.
 
 Boot chain at a glance:
 

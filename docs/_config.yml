@@ -1,8 +1,7 @@
 # Jekyll configuration for Basalt GitHub Pages (docs/ as site root)
 title: BasaltCore
 description: >-
-  自研 x86-64 内核（教学/研究）：Limine 引导，M3 已发布——动态位图 PMM、IDT + 完整 panic 转储、
-  带历史/补全/颜色的 framebuffer shell（bsh）与 BSPL v2 插件机制，未来生长出 basalt 插件生态
+  自研 x86-64 内核（教学/研究）：Limine 引导、中文全屏 TUI、五个 TUI 应用、BSPL v2 插件与插件市场，以及能把目标磁盘写成可引导的安装器（M5.3）
 lang: zh-CN
 permalink: pretty
 markdown: kramdown

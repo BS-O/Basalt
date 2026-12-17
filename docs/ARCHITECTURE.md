@@ -5,13 +5,27 @@
 
 | | |
 |---|---|
-| 文档版本 | v2.1（M2：动态 PMM/IDT+panic/shell 历史·补全·颜色/插件 v2） |
+| 文档版本 | v2.4（M5.3：在 M2 基础上补入 TUI/Canvas 层、VFS、语言层与安装器） |
 | 目标架构 | x86-64 主体；arm64 仅占位（ADR-006） |
 | 引导 | Limine Boot Protocol（ADR-002，任务书已修订，见 docs/TASK-SPEC.md） |
 | 语言策略 | C++17 子集（子系统层） + C（硬件层） + 汇编（入口桩 + 异常桩） |
 | 状态 | ✅ M3：动态位图 PMM + IDT/panic + 初代 Linux 风启动日志 + bsh shell（历史/Tab/颜色、行编辑与 Ctrl 快捷键）+ BSPL v2 插件 |
 
 ---
+
+## § M3 之后新增的分层
+
+下面四层都是 M3 之后加入的，上文描述的基础架构仍适用：
+
+| 分层 | 位置 | 职责 |
+|---|---|---|
+| **TUI 层** | `kernel/tui/` | 影子缓冲与增量重绘、canvas 接口、五个应用（`tui/apps/`）、CJK 渲染（`cjk.c`） |
+| **VFS 层** | `kernel/vfs/` | 内存只读文件表，含读取实时内核状态的 `/proc/*`；为将来的块设备文件系统预留接口 |
+| **语言层** | `kernel/lang/` | 单一全局语言索引，shell 与 TUI 共用；`lang` 命令与 F2 共同驱动 |
+| **安装器层** | `kernel/installer/` | 定向安装向导（蓝底白字）、内核内 FAT16 构建器（`fat16.c`）、从 Limine module 取得 ELF（`kernel_elf.c`） |
+
+安装器层与其他层的关系值得单独说明：它是**唯一会写块设备**的代码，
+因此它直接调用 `arch/x86/block/ata.c`，不经过 VFS。详细约束见 `docs/adr/ADR-011`。
 
 ## 1. 总体分层
 
