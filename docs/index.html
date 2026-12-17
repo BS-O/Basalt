@@ -6,10 +6,10 @@ permalink: /
 
 <!-- ============ hero section (M5 release) ============ -->
 <section class="section">
-  <span class="badge-news" data-zh="M5.3 发布" data-en="M5.3 released">M5.1 发布</span>
-  <h1 class="display-xl" data-zh="BasaltCore v0.5.1 — 真全屏 TUI" data-en="BasaltCore v0.5.1 — a real full-screen TUI">BasaltCore v0.5.1 — 真全屏 TUI</h1>
-  <p class="lead" data-zh="x86-64 内核 M5.3 里程碑：GB2312 中文字库（7442 字形）与 TUI 中文化、五个 TUI 应用（系统监视／文件管理器／文本查看／计算器／设置）、全局 lang 语言命令、磁盘可引导安装器（内核内写 FAT16 + Limine）；六项检查全部通过。" data-en="x86-64 kernel M5.1: a full-screen text UI (status bar, memory and plugin panels, shadow-buffer incremental redraw, non-blocking event loop) plus dual image targets (iso/img); all checks green.">x86-64 内核 M5.3 里程碑：GB2312 中文字库（7442 字形）与 TUI 中文化、五个 TUI 应用（系统监视／文件管理器／文本查看／计算器／设置）、全局 lang 语言命令、磁盘可引导安装器（内核内写 FAT16 + Limine）；六项检查全部通过。</p>
-  <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line all green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · make check / check-shell / check-line 全绿</p>
+  <span class="badge-news" data-zh="M5.3 发布" data-en="M5.3 released">M5.3 发布</span>
+  <h1 class="display-xl" data-zh="BasaltCore v0.5.3 — 中文界面与可引导磁盘" data-en="BasaltCore v0.5.3 — Chinese UI and a bootable disk">BasaltCore v0.5.3 — 中文界面与可引导磁盘</h1>
+  <p class="lead" data-zh="x86-64 内核 M5.3 里程碑：GB2312 中文字库（7442 字形）与 TUI 中文化、五个 TUI 应用（系统监视／文件管理器／文本查看／计算器／设置）、全局 lang 语言命令、磁盘可引导安装器（内核内写 FAT16 + Limine）；六项检查全部通过。" data-en="x86-64 kernel M5.3: a GB2312 bitmap font (7442 glyphs) and a Chinese TUI, five TUI apps (top, file manager, viewer, calculator, settings), a global lang command, and a disk installer that writes FAT16 plus Limine from inside the kernel; all six checks green.">x86-64 内核 M5.3 里程碑：GB2312 中文字库（7442 字形）与 TUI 中文化、五个 TUI 应用（系统监视／文件管理器／文本查看／计算器／设置）、全局 lang 语言命令、磁盘可引导安装器（内核内写 FAT16 + Limine）；六项检查全部通过。</p>
+  <p class="fine" data-zh="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · check / check-isa / shell / line / TUI / lang 全绿" data-en="C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · check, isa, shell, line, TUI, lang all green">C++17 / C11 / GNU as · Limine v12.10.0 · WSL2 + QEMU · check / check-isa / shell / line / TUI / lang 全绿</p>
 </section>
 
 <!-- ============ plugin market grid ============ -->
@@ -38,7 +38,7 @@ permalink: /
 
 <hr class="rule">
 
-<!-- ============ hero: real TUI screenshot (M5.1) ============ -->
+<!-- ============ hero: real TUI screenshot (M5.3) ============ -->
 <section class="tui">
   <pre class="ascii-wm">
  ###########                              ####   #####
@@ -51,7 +51,7 @@ permalink: /
 ...........   ........ ......   ........ .....    .....</pre>
   <div style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 8px 0 32px">b a s a l t c o r e · m 5 . 1</div>
   <img src="{{ 'assets/tui-m51.png' | relative_url }}"
-       alt="BasaltCore M5.1 full-screen TUI: status bar, memory panel, plugin panel"
+       alt="BasaltCore M5.3 full-screen TUI in Chinese, with the app tab strip"
        style="display:block; max-width:820px; width:100%; margin:0 auto; border:1px solid var(--hairline); border-radius:6px;">
   <p style="color: var(--on-dark-mute); font-size: 14px; line-height: 2; text-align: center; margin: 20px 0 0"
      data-zh="QEMU 实拍：状态栏 + 内存面板（实时帧统计）+ 插件面板；影子缓冲增量重绘，Esc/F10 返回 bsh"
