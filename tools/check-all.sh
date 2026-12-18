@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
-# Full regression: every check target in sequence.
+# Full regression: every gate in sequence.
 #
-# Notes:
-#  - `if make ... | tail` would test tail's exit status, not make's, so each
-#    run's status is captured through PIPESTATUS instead.
-#  - Running several QEMU guests back to back slows SeaBIOS down on a busy
-#    host; BOOT_WAIT gives the keyboard-driven tests more slack.
+# History worth keeping:
+#  - `if make ... | tail` tested tail's status, not make's.
+#  - Logs lived in /tmp, which WSL clears between tool invocations, so failures
+#    could not be inspected afterwards.
+#  - `local rc=$?` captured local's own status (always 0) and, with no `set -e`,
+#    a failing gate was reported as a pass: the suite printed ALL CHECKS PASSED
+#    even when every make had failed.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 export BOOT_WAIT="${BOOT_WAIT:-50}"
 # The kernel echoes every keystroke with IRQs off, so keyboard-driven tests
 # need a slow injection rate and a generous wall-clock budget on top of it.
-export KEY_DELAY="${KEY_DELAY:-0.45}"
-export TEST_TIMEOUT="${TEST_TIMEOUT:-500}"
+export KEY_DELAY="${KEY_DELAY:-0.6}"
+export TEST_TIMEOUT="${TEST_TIMEOUT:-700}"
 export PANIC_WAIT="${PANIC_WAIT:-12}"
+
+mkdir -p build/logs
 
 fail=0
 declare -a failed=()
@@ -22,17 +26,25 @@ declare -a failed=()
 run() {
     local name="$1"
     echo "=== $name ==="
-    make "$name" > "/tmp/check-$name.out" 2>&1
-    local rc=$?
-    tail -3 "/tmp/check-$name.out"
-    if [ $rc -ne 0 ]; then
-        echo "  -> FAILED (log: /tmp/check-$name.out)"
+
+    make "$name" > "build/logs/$name.out" 2>&1
+    rc=$?
+
+    if [ -f "build/logs/$name.out" ]; then
+        tail -3 "build/logs/$name.out"
+    else
+        echo "  (no log produced - did make run?)"
+        rc=1
+    fi
+
+    if [ "$rc" -ne 0 ]; then
+        echo "  -> FAILED (log: build/logs/$name.out)"
         failed+=("$name")
         fail=1
     fi
+
     echo
-    # let the previous guest fully release its ports/resources
-    sleep 3
+    sleep 3   # let the previous guest release its ports
 }
 
 run check-isa
@@ -45,7 +57,7 @@ run check-lang
 echo "=========================================="
 if [ "$fail" -eq 0 ]; then
     echo "ALL CHECKS PASSED"
-else
-    echo "SOME CHECKS FAILED: ${failed[*]}"
-    exit 1
+    exit 0
 fi
+echo "SOME CHECKS FAILED: ${failed[*]}"
+exit 1

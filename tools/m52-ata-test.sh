@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # M5.2 ATA driver test: identify, single-sector read, and a write/read-back
 # round trip on a scratch sector. Operates on a THROWAWAY image only.
-set -uo pipefail
+# -e matters: without it a failed `cd` (or a missing tool) let the script run on
+# in the wrong directory and still print PASSED, which is how this test stayed
+# green while checking nothing.
+set -euo pipefail
 cd "$(dirname "$0")/.."
+[ -f build/basalt.iso ] || { echo "FAIL: build/basalt.iso missing (run make iso)"; exit 1; }
 
 DISK=build/ata-check.img
 LOG=build/ata-check.log

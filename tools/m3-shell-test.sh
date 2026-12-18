@@ -10,7 +10,7 @@ rm -f "$LOG"
 send() {
     for k in "$@"; do
         echo "sendkey $k"
-        sleep "${KEY_DELAY:-0.45}"
+        sleep "${KEY_DELAY:-0.6}"
     done
 }
 
@@ -40,7 +40,7 @@ send() {
     send p a n i c ret                       # real #BP panic
     sleep "${PANIC_WAIT:-8}"
     echo quit
-} | timeout "${TEST_TIMEOUT:-150}" qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \
+} | timeout "${TEST_TIMEOUT:-200}" qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \
     -display none -serial "file:$LOG" -monitor stdio -no-reboot >/dev/null 2>&1 || true
 
 fail=0

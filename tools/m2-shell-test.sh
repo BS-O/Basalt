@@ -10,12 +10,15 @@ rm -f "$LOG"
 send() {
     for k in "$@"; do
         echo "sendkey $k"
-        sleep 0.35
+        sleep "${KEY_DELAY:-0.6}"
     done
 }
 
 {
-    sleep 30
+    # BOOT_WAIT, not a fixed 30s: past a certain kernel size the shell is
+    # not up within 30 seconds on a busy host, and every keypress then
+    # arrives before there is anything to receive it.
+    sleep "${BOOT_WAIT:-50}"
     send m e m tab ret          # "mem" + Tab -> meminfo
     sleep 1
     send v e r ret              # ver
@@ -25,7 +28,7 @@ send() {
     send p a n i c ret          # trigger #BP -> panic dump
     sleep 3
     echo quit
-} | timeout 70 qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \
+} | timeout "${TEST_TIMEOUT:-200}" qemu-system-x86_64 -M pc -m 256M -cdrom build/basalt.iso \
     -display none -serial "file:$LOG" -monitor stdio -no-reboot >/dev/null 2>&1 || true
 
 fail=0

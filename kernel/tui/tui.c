@@ -563,8 +563,25 @@ int tui_run(void)
             continue;
         }
 
-        if (k == 27 || k == KBD_KEY_F10)
+        /* F10 always leaves the TUI. Esc leaves the current app first and only
+         * leaves the TUI when the overview is already showing - the two-stage
+         * behaviour the app-selection comment below describes.
+         *
+         * This used to break out on Esc unconditionally, before the app branch
+         * ever ran, so the later "Esc leaves the app" case was dead code: Esc
+         * inside an app discarded the whole session, taking any in-progress
+         * state (a half-typed expression in calc, a scroll position) with it.
+         * F10 remains the one-keystroke escape. */
+        if (k == KBD_KEY_F10)
             break;
+
+        if (k == 27) {
+            if (st.app != 0) {
+                tui_set_app(&st, 0);
+                continue;
+            }
+            break;
+        }
 
         if (k == KBD_KEY_F2) {       /* toggle the global language setting */
             lang_set(lang_is_zh() ? LANG_EN_US : LANG_ZH_CN);
@@ -585,10 +602,8 @@ int tui_run(void)
         if (k == KBD_KEY_F7) { tui_set_app(&st, 5); continue; }
 
         if (st.app != 0 && app_table[st.app] != 0) {
-            if (k == 27) {           /* Esc leaves the app, not the TUI */
-                tui_set_app(&st, 0);
-                continue;
-            }
+            /* Esc was handled above (it returns to the overview), so an app
+             * never sees it here. */
             int r = app_table[st.app]->on_key ? app_table[st.app]->on_key(k) : 0;
             if (r == 2) {            /* app asked to hand over (fm -> view) */
                 tui_set_app(&st, 3);

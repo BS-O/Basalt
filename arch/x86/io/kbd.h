@@ -14,6 +14,8 @@ extern "C" {
 #define KBD_KEY_HOME  0x104
 #define KBD_KEY_END   0x105
 #define KBD_KEY_DEL   0x106
+#define KBD_KEY_PGUP  0x108
+#define KBD_KEY_PGDN  0x109
 #define KBD_KEY_F10   0x10a
 #define KBD_KEY_F2    0x10b
 #define KBD_KEY_F1    0x10c

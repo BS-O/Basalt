@@ -133,12 +133,22 @@ static void ata_string(char *dst, const uint16_t *src, int words)
  */
 static int channel_reset(int ch)
 {
-    outb(ch_ctrl(ch), 0x04);   /* SRST = 1 */
+    /*
+     * Both writes keep bit 1 (nIEN) set: this kernel is polled-only and its IDT
+     * has exception gates but no IRQ gates, so an ATA interrupt would arrive as
+     * an unhandled vector and halt the machine. nIEN=1 tells the drive not to
+     * raise IRQ14/15 at all.
+     *
+     * The reset value was 0x00, which clears nIEN - a latent triple-fault armed
+     * on every call, surviving only because interrupts happen to stay disabled
+     * (cli) everywhere this runs.
+     */
+    outb(ch_ctrl(ch), 0x06);   /* SRST = 1, nIEN = 1 */
     delay_400ns(ch);
     delay_400ns(ch);
     delay_400ns(ch);
     delay_400ns(ch);
-    outb(ch_ctrl(ch), 0x00);   /* SRST = 0 */
+    outb(ch_ctrl(ch), 0x02);   /* SRST = 0, nIEN = 1 */
     delay_400ns(ch);
     delay_400ns(ch);
     delay_400ns(ch);
@@ -229,13 +239,35 @@ int ata_drive(int index, struct ata_drive *out)
 }
 
 /* Program the 28-bit LBA registers for a transfer. */
+/*
+ * LBA28 covers 0..0x0FFFFFFF (128 GiB). Bits 24..27 belong in the low nibble of
+ * the drive/head register alongside the mode and drive bits.
+ */
+#define ATA_LBA28_MAX 0x0FFFFFFFu
+
 static int setup_lba(int index, uint32_t lba, uint32_t count, uint8_t cmd)
 {
     struct ata_drive *d = &drives[index];
     uint16_t io = ch_io(d->channel);
 
-    if (lba + count > d->sectors) { set_err("LBA beyond disk end"); return -1; }
+    /* Overflow-safe bound check. `lba + count` could wrap and let a transfer
+     * run past the end of the disk; compare against (sectors - lba) instead. */
+    if (lba >= d->sectors || count > d->sectors - lba) {
+        set_err("LBA beyond disk end");
+        return -1;
+    }
     if (count == 0) { set_err("zero-length transfer"); return -1; }
+
+    /*
+     * This driver speaks LBA28 only. Silently truncating a 32-bit LBA to 28 bits
+     * would read or write the wrong sector on a disk larger than 128 GiB - and
+     * the installer happily formats whatever it is pointed at, so "wrong
+     * sector" means destroyed data, not a failed test. Refuse instead.
+     */
+    if (lba > ATA_LBA28_MAX) {
+        set_err("LBA beyond the 128 GiB LBA28 limit");
+        return -1;
+    }
 
     if (select_drive(d->channel, d->drive) != 0) { set_err("drive not ready"); return -1; }
 
@@ -243,6 +275,10 @@ static int setup_lba(int index, uint32_t lba, uint32_t count, uint8_t cmd)
     outb(io + 3, (uint8_t)(lba & 0xFF));
     outb(io + 4, (uint8_t)((lba >> 8) & 0xFF));
     outb(io + 5, (uint8_t)((lba >> 16) & 0xFF));
+    /* Re-write the drive/head register with bits 24..27 of the LBA. select_drive
+     * already set the mode and drive bits, but it has no LBA to place, so the
+     * high nibble is only correct if it is set here. */
+    outb(io + 6, (uint8_t)(0xE0 | (d->drive << 4) | ((lba >> 24) & 0x0F)));
     outb(io + 7, cmd);
     /* do not read alt-status here: it would clear the DRQ we are about to poll */
     (void)inb(io + 7);
@@ -324,6 +360,16 @@ int ata_flush(int index)
 {
     if (index < 0 || index >= drive_count) { set_err("bad drive index"); return -1; }
     struct ata_drive *d = &drives[index];
+
+    /*
+     * FLUSH CACHE applies to whichever drive is currently selected. Without
+     * selecting first, a flush issued for drive 1 could be delivered to drive 0
+     * on the same channel - so the data we think is on disk may still be in the
+     * other drive's cache, and the installer's "power off is safe" claim would
+     * rest on that.
+     */
+    if (select_drive(d->channel, d->drive) != 0) { set_err("flush: drive not ready"); return -1; }
+
     outb(ch_io(d->channel) + 7, CMD_FLUSH);
     if (wait_not_busy(d->channel) != 0) { set_err("flush: busy timeout"); return -1; }
     return 0;

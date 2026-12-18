@@ -7,7 +7,7 @@
 #   2. each screen appears (checked via screendump pixel/text proxies)
 #   3. the write reports success
 #   4. the disk really changed: bytes at LBA 0 match the kernel ELF header
-set -uo pipefail
+set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DISK=build/inst-e2e.img
@@ -41,12 +41,21 @@ fail=0
 # the ELF file: those bytes are the boot stub's machine code. Check that the
 # stub's first instruction sequence is there instead of an ELF magic.
 #
-# boot_entry starts with `cli` (0xFA) then a `mov $0x3f8/0x3fd, %edx` sequence.
+# LBA 0 must hold a real Limine stage 1, not the kernel's boot stub.
+#
+# This assertion used to expect 0xFA (`cli`), because M5.2 wrote the kernel
+# image verbatim at LBA 0. M5.3 replaced that with a proper FAT16 volume plus
+# Limine's BIOS boot record, whose first bytes are EB 3C 90 ("jmp +0x3C; nop").
+# The old test therefore reported a *correct* M5.3 disk as a failure - and since
+# nothing wired it into make/check-all, nobody saw it.
 LBA0=$(dd if="$DISK" bs=1 count=16 status=none | od -An -tx1 | tr -d ' \n')
-if [ "${LBA0:0:2}" = "fa" ]; then
-    echo "ok: disk LBA0 starts with the boot stub (cli = 0xfa)"
+if [ "${LBA0:0:6}" = "eb3c90" ]; then
+    echo "ok: disk LBA0 holds a Limine stage 1 (eb 3c 90)"
+elif [ "${LBA0:0:2}" = "fa" ]; then
+    echo "FAIL: disk LBA0 is the kernel boot stub (0xfa) - M5.2 behaviour, not M5.3"
+    fail=1
 else
-    echo "FAIL: disk LBA0 starts with '${LBA0:0:2}', expected 'fa' (boot stub cli)"
+    echo "FAIL: disk LBA0 starts with '${LBA0:0:6}', expected 'eb3c90'"
     fail=1
 fi
 

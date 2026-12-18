@@ -10,6 +10,7 @@
 #include "tui/cjk.h"
 #include "lang/lang.h"
 #include "vfs/vfs.h"
+#include "io/kbd.h"
 #include <stdint.h>
 
 static int file_idx = -1;
@@ -164,17 +165,52 @@ int view_key(int key)
     for (const char *s = e->content; *s; s++)
         if (*s == '\n') lines++;
 
-    if (key == 0x100) { if (top_line > 0) { top_line--; return 1; } }
-    if (key == 0x101) { if (top_line + 1 < lines) { top_line++; return 1; } }
-    if (key == 0x102) { top_line = 0; return 1; }                    /* PgUp */
-    if (key == 0x103) {                                              /* PgDn */
-        if (top_line + 10 < lines) { top_line += 10; return 1; }
-        top_line = lines - 1;
+    /* Keyboard map.
+     *
+     * This used to treat 0x102/0x103 as PgUp/PgDn and 0x106/0x107 as
+     * horizontal scroll - but those codes are LEFT/RIGHT/DELETE (there is no
+     * PgUp or PgDn key defined at all), so pressing Left jumped to the top of
+     * the file, Right jumped ten lines down, and Delete scrolled sideways. The
+     * behaviour and the file header disagreed with each other.
+     *
+     * Now: Up/Down scroll a line, Left/Right scroll horizontally, Home returns
+     * to the origin, and PageUp/PageDown are honoured when the keyboard layer
+     * grows them. */
+    if (key == KBD_KEY_UP) {
+        if (top_line > 0) { top_line--; return 1; }
         return 1;
     }
-    if (key == 0x104) { top_line = 0; left_col = 0; return 1; }      /* Home */
-    if (key == 0x106) { if (left_col > 0) { left_col -= 8; return 1; } }
-    if (key == 0x107) { left_col += 8; return 1; }
+    if (key == KBD_KEY_DOWN) {
+        if (top_line + 1 < lines) top_line++;
+        return 1;
+    }
+    if (key == KBD_KEY_LEFT) {
+        if (left_col >= 8) left_col -= 8;
+        else left_col = 0;
+        return 1;
+    }
+    if (key == KBD_KEY_RIGHT) {
+        left_col += 8;
+        return 1;
+    }
+    if (key == KBD_KEY_HOME) {
+        top_line = 0;
+        left_col = 0;
+        return 1;
+    }
+    if (key == KBD_KEY_END) {
+        top_line = lines > 1 ? lines - 1 : 0;
+        return 1;
+    }
+    if (key == KBD_KEY_PGUP) {
+        top_line = top_line > 10 ? top_line - 10 : 0;
+        return 1;
+    }
+    if (key == KBD_KEY_PGDN) {
+        if (top_line + 10 < lines) top_line += 10;
+        else top_line = lines > 1 ? lines - 1 : 0;
+        return 1;
+    }
     return 0;
 }
 

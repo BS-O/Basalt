@@ -42,31 +42,37 @@ static uint32_t alias(uint32_t cp)
     }
 }
 
+/*
+ * Glyph lookup.
+ *
+ * cjk_unicode[] is emitted in GB2312 byte order, which is *not* ascending
+ * Unicode - this header has thousands of out-of-order pairs. An earlier version
+ * binary-searched it anyway and fell back to a linear scan on every miss, so
+ * roughly 98% of lookups walked the whole table. Inside the TUI loop, with
+ * interrupts off, that was both slow and unnecessary.
+ *
+ * cjk_sorted[] is a build-time permutation of glyph indices ordered by
+ * codepoint, so a plain binary search over it is correct and there is no
+ * fallback path left to hide a miss.
+ */
 static const uint16_t *lookup(uint32_t cp)
 {
     if (cp < CJK_MULTIBYTE_MIN || cp > 0xFFFF)
         return 0;
 
-    cp = alias(cp);
+    cp = (uint16_t)alias(cp);
 
     int lo = 0, hi = CJK_GLYPH_COUNT - 1;
     while (lo <= hi) {
         int mid = lo + (hi - lo) / 2;
-        uint16_t u = cjk_unicode[mid];
+        uint16_t u = cjk_unicode[cjk_sorted[mid]];
         if (u == (uint16_t)cp)
-            return cjk_bitmaps[mid];
+            return cjk_bitmaps[cjk_sorted[mid]];
         if (u < (uint16_t)cp)
             lo = mid + 1;
         else
             hi = mid - 1;
     }
-
-    /* Fallback: the table is small enough that a scan is cheap, and this
-     * keeps behaviour correct if the generated ranges ever stop being
-     * monotonically ordered in Unicode. */
-    for (int i = 0; i < CJK_GLYPH_COUNT; i++)
-        if (cjk_unicode[i] == (uint16_t)cp)
-            return cjk_bitmaps[i];
     return 0;
 }
 
