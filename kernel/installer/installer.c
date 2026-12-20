@@ -27,6 +27,10 @@
 #include "tui/tui.h"
 #include <stdint.h>
 
+/* From the console layer; declared here because this file only pulls in the
+ * drawing ABI and does not include the console header directly. */
+void kprintf(const char *fmt, ...);
+
 /* ---- embedded Limine stages (build/limine_blobs.c) --------------------- */
 extern const unsigned char limine_boot_region[];
 extern const uint32_t limine_boot_region_len;
@@ -98,6 +102,7 @@ static void frame(const char *title, const char *step)
 /* ---- screen 1: welcome ------------------------------------------------ */
 static void screen_welcome(void)
 {
+    kprintf("[wizard] welcome screen\n");
     frame("BasaltCore installer", "1/4");
     /* Both strings were being centred independently, so they overlapped.
      * Build one line first, then centre it. */
@@ -122,6 +127,7 @@ static void screen_welcome(void)
 static int screen_target(int ndrives, struct ata_drive *drives)
 {
     int sel = 0;
+    kprintf("[wizard] target screen\n");
     for (;;) {
         frame("Select target disk", "2/4");
         centered(3, "Choose the disk to install onto:", I_FG);
@@ -156,6 +162,7 @@ static int screen_target(int ndrives, struct ata_drive *drives)
 static int screen_confirm(const struct ata_drive *d, uint32_t bytes)
 {
     frame("Confirm", "3/4");
+    kprintf("[wizard] confirm screen (%u bytes)\n", bytes);
     centered(4, "About to write:", I_FG);
 
     char line[96];
@@ -439,13 +446,26 @@ static void screen_done(int ok, int drive_idx, uint32_t sectors)
 /* ---- entry ------------------------------------------------------------ */
 int installer_run(void)
 {
-    if (!ins_fb_ok()) return -1;
+    /* Serial diagnostics: the wizard draws only on the framebuffer, so a
+     * failure inside it produces no output on COM1 at all and is invisible.
+     * These lines say where it got to. */
+    kprintf("[installer] entry\n");
+    if (!ins_fb_ok()) { kprintf("[installer] no framebuffer\n"); return -1; }
     cols = ins_cols();
     rows = ins_rows();
-    if (cols < 40 || rows < 14) return -1;
+    if (cols < 40 || rows < 14) { kprintf("[installer] screen too small %ux%u\n", (unsigned)cols, (unsigned)rows); return -1; }
+    kprintf("[installer] fb %ux%u\n", (unsigned)cols, (unsigned)rows);
+
+    /* The shell calls this in shell_run(); the wizard must too. Without it the
+     * keyboard controller is left in whatever state Limine left it, and the
+     * wizard can consume the first key and then block forever on the next -
+     * which is what made the e2e hang at the target screen. */
+    kbd_init();
+    kprintf("[installer] keyboard initialised\n");
 
     /* Drives are probed once; the list does not change mid-install. */
     int ndrives = ata_init();
+    kprintf("[installer] ata_init -> %d drive(s)\n", ndrives);
     if (ndrives <= 0) {
         frame("BasaltCore installer", "1/4");
         centered(6, "No disk found.", I_WARN);
@@ -476,6 +496,7 @@ int installer_run(void)
 
     if (!screen_confirm(&drives[sel], kernel_len))
         return -1;
+    kprintf("[wizard] install accepted, drive %d\n", sel);
 
     frame("Installing", "4/4");
     centered(4, "Do not power off.", I_FG);
@@ -568,6 +589,7 @@ int installer_run(void)
             ok = 0;
     }
 
+    kprintf("[wizard] files written, ok=%d\n", ok);
     if (ok && fat_finish(&fb) != 0)
         ok = 0;
 
@@ -587,6 +609,7 @@ int installer_run(void)
             ok = 0;
     }
 
+    kprintf("[wizard] done, ok=%d\n", ok);
     screen_done(ok, sel, (kernel_len + SECTOR - 1) / SECTOR);
     (void)kbd_getchar();
     return ok ? 0 : -1;

@@ -15,7 +15,7 @@ send() {
 }
 
 {
-    sleep 30
+    sleep "${BOOT_WAIT:-50}"
     # 1. bare `lang` shows the panel and prompts, then we answer "en"
     send l a n g spc e n ret
     sleep 2
@@ -38,20 +38,26 @@ send() {
     echo "sendkey esc"
     sleep 1
     echo quit
-} | timeout 90 qemu-system-x86_64 -M pc -m 256M \
+} | timeout "${TEST_TIMEOUT:-220}" qemu-system-x86_64 -M pc -m 256M \
     -cdrom build/basalt.iso -display none \
     -serial "file:$LOG" -monitor stdio -no-reboot >/dev/null 2>&1 || true
 
 fail=0
+# check "<pattern>" "<message>"
+# Asserts the pattern appears in the captured serial log.
 check() {
-    local opt="$1"; shift
-    grep -q "$opt" "$1" "$LOG" || { echo "FAIL: $2"; fail=1; }
+    local pattern="$1"
+    local message="${2:-pattern not found}"
+    if ! grep -qF -- "$pattern" "$LOG" 2>/dev/null; then
+        echo "FAIL: $message"
+        fail=1
+    fi
 }
 
-check -- "----Language Switch----"                  "panel header missing"
+check "----Language Switch----"                  "panel header missing"
 check "Current language    : zh-CN"              "initial language not zh-CN"
 check "Available languages : zh-CN , en-US"      "available list wrong"
-check -- "----Excuse me----"                        "prompt section missing"
+check "----Excuse me----"                        "prompt section missing"
 check "Please enter the language you would like to set:" "question missing"
 check "language set to en-US"                    "setting en-US failed"
 check "unknown language 'xx'"                    "unknown tag not rejected"
